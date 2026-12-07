@@ -9,6 +9,8 @@ import { Glyph } from "./Glyph.tsx"
 import { useTagField } from "./QuickAdd.tsx"
 import { drag, openMoveMenu, patchView, useView, view } from "../state.ts"
 import { useDrop } from "./drop.ts"
+import { beginTouchDrag, endTouchDrag, moveTouchDrag, ROW_HOLD_MS, useTouchDragging } from "./touchDrag.ts"
+import { eatHeldClick, startHold } from "../lib/hold.ts"
 import { Icon } from "./Icon.tsx"
 import { cancelOpenSoon, openDetailSoon } from "../lib/detail.ts"
 
@@ -59,12 +61,16 @@ export interface RowProps {
   droppable?: boolean
 }
 
+/** HTML5 drag only for a mouse: on touch screens a held row is dragged by touchDrag instead. */
+const mouseDrag = typeof window !== "undefined" && window.matchMedia("(hover: hover) and (pointer: fine)").matches
+
 export function TaskRow({ task: t, quest, running, loggedMs = 0, showAim = true, showPlay = true, flash, i, droppable = true }: RowProps) {
   const selected = useView((s) => s.selId === t.id)
   const editing = useView((s) => s.editId === t.id)
   const { over, props: dropProps } = useDrop(droppable && !t.done ? { before: t } : null)
   const pending = isPendingId(t.id)
   const sw = useSwipe(t.id, !pending && !editing)
+  const lifted = useTouchDragging(t.id)
   const style = {
     ...(quest ? { "--c": quest.color } : {}),
     ...(i != null ? { "--i": i } : {}),
@@ -78,6 +84,7 @@ export function TaskRow({ task: t, quest, running, loggedMs = 0, showAim = true,
     i != null && "rise",
     over && "drop-before",
     pending && "pending",
+    lifted && "dragging",
     sw.offset && "swipe",
     sw.live && "swiping",
   ]
@@ -89,7 +96,7 @@ export function TaskRow({ task: t, quest, running, loggedMs = 0, showAim = true,
       className={cls}
       style={style}
       data-id={t.id}
-      draggable={!pending && !editing}
+      draggable={mouseDrag && !pending && !editing}
       onDragStart={(e) => {
         drag.taskId = t.id
         e.dataTransfer.effectAllowed = "move"
@@ -105,7 +112,7 @@ export function TaskRow({ task: t, quest, running, loggedMs = 0, showAim = true,
         document.documentElement.classList.remove("dragging-on")
       }}
       onClick={(e) => {
-        if (sw.eatClick()) return
+        if (eatHeldClick() || sw.eatClick()) return
         patchView({ selId: t.id })
         // The title opens the detail panel; a double-click still renames inline.
         if (!pending && !editing && e.detail <= 1 && (e.target as HTMLElement).closest(".title"))
@@ -208,6 +215,7 @@ function useSwipe(id: string, enabled: boolean) {
   const [dragX, setDragX] = useState<number | null>(null)
   const g = useRef<{ x: number; y: number; mode: "swipe" | "scroll" | null; px: number; pt: number; v: number; open: boolean } | null>(null)
   const eat = useRef(false)
+  const hold = useRef<(() => void) | null>(null)
   const end = (e: RPointerEvent, cancel: boolean) => {
     const s = g.current
     g.current = null
@@ -235,10 +243,31 @@ function useSwipe(id: string, enabled: boolean) {
     handlers: {
       onPointerDown(e: RPointerEvent<HTMLDivElement>) {
         eat.current = false
+        // A gesture whose pointerup never came (the system took the touch) must not leave the row stuck mid-swipe.
+        if (dragX !== null) setDragX(null)
         const other = view.get().swipeId
         if (other && other !== id) patchView({ swipeId: null })
         if (e.pointerType !== "touch" || !enabled) return
         g.current = { x: e.clientX, y: e.clientY, mode: null, px: e.clientX, pt: e.timeStamp, v: 0, open }
+        // Hold still to pick the row up and drag it; moving first swipes or scrolls instead.
+        if (open || (e.target as Element).closest("button, input")) return
+        const row = e.currentTarget
+        const at = { clientX: e.clientX, clientY: e.clientY }
+        hold.current?.()
+        hold.current = startHold(
+          { ...at, pointerId: e.pointerId },
+          {
+            onHold() {
+              g.current = null
+              setDragX(null)
+              beginTouchDrag(row, id, at)
+            },
+            onMove: moveTouchDrag,
+            onDrop: endTouchDrag,
+            onAbort: () => endTouchDrag(null),
+          },
+          ROW_HOLD_MS,
+        )
       },
       onPointerMove(e: RPointerEvent<HTMLDivElement>) {
         const s = g.current

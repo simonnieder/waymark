@@ -54,8 +54,8 @@ export async function toggleTimer(id: string, opts: Feedback = {}) {
 
 export const stopTimer = () => send({ _tag: "StopTimer" })
 
-/** Move a task to a day (never the past) or to its later list (day null). */
-export async function moveTask(id: string, day: string | null, opts: { questId?: string | null; beforeId?: string | null } & Feedback = {}) {
+/** Move a task to a day (never the past) or to its later list (day null). `toEnd`: even within its own list, put it last. */
+export async function moveTask(id: string, day: string | null, opts: { questId?: string | null; beforeId?: string | null; toEnd?: boolean } & Feedback = {}) {
   const t = find(id)
   if (!t) return
   const today = toDay()
@@ -64,7 +64,7 @@ export async function moveTask(id: string, day: string | null, opts: { questId?:
     return
   }
   const sameAim = opts.questId === undefined || opts.questId === t.questId
-  if (t.day === day && !opts.beforeId && sameAim) return
+  if (t.day === day && !opts.beforeId && !opts.toEnd && sameAim) return
   if (!sameAim) await send({ _tag: "UpdateTask", id, questId: opts.questId ?? null })
   const r = await send({ _tag: "MoveTask", id, day, beforeId: opts.beforeId ?? null })
   if (r.ok && opts.undoToast && t.day !== day) toast(`Moved ${quote(t)} to ${lower(dayWord(day, today))}`, { action: undoAction })

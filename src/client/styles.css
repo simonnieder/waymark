@@ -105,6 +105,21 @@ kbd { font: 400 11px/1 var(--mono); color: var(--ink-2); padding: 3px 5px; borde
 .row.sel { background: color-mix(in oklab, var(--ink) 4.5%, transparent); box-shadow: 0 0 0 1px var(--line-lit); }
 .row.dragging { opacity: .3; }
 .row.pending { opacity: .6; }
+/* touch drag: the held row floats under the finger; the original stays faded in place */
+.touch-ghost { position: fixed; z-index: 60; pointer-events: none; }
+.touch-ghost > .row { height: 100%; box-sizing: border-box; cursor: grabbing; background: var(--raised); box-shadow: var(--edge), 0 14px 30px -14px #00000088;
+  transform: scale(1); transition: transform 160ms var(--ease); }
+.touch-ghost.up > .row { transform: scale(1.03); }
+.touch-ghost .ibtn, .touch-ghost .swdel { display: none; }
+.dragging-on .wgrid { scroll-snap-type: none; }
+.list.over:not(:has(.drop-before)) { box-shadow: inset 0 -2px 0 var(--ink-2); }
+/* touch drag: the lifted row leaves the list and the slot under the finger opens a gap for it */
+.tdrag .row.dragging { display: none; }
+.tdrag .row { transition: margin 120ms var(--ease); }
+.tdrag .row.drop-before { margin-top: var(--tgap); }
+.tdrag .row.drop-before::before { top: calc(3px - var(--tgap)); height: calc(var(--tgap) - 6px); left: 2px; right: 2px; border-radius: 8px; background: none; border: 1.5px dashed var(--line-lit); box-sizing: border-box; }
+.tdrag .list.over { box-shadow: none; }
+.tdrag .list.over::after { content: ""; display: block; height: calc(var(--tgap) - 6px); margin: 3px 2px; border-radius: 8px; border: 1.5px dashed var(--line-lit); box-sizing: border-box; }
 .row.drop-before::before { content: ""; position: absolute; left: 8px; right: 8px; top: -1px; height: 2px; border-radius: 2px; background: var(--ink-2); }
 .check { all: unset; box-sizing: border-box; width: 16px; height: 16px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--line-lit); flex: none; cursor: pointer; display: grid; place-items: center; transition: background 150ms var(--ease), box-shadow 150ms var(--ease); }
 .check:hover { box-shadow: inset 0 0 0 1.5px var(--ink); }
@@ -394,7 +409,8 @@ kbd { font: 400 11px/1 var(--mono); color: var(--ink-2); padding: 3px 5px; borde
 .cal-hour { position: absolute; left: 0; right: 0; height: 1px; background: color-mix(in oklab, var(--ink) 6%, transparent); }
 .cal-hour span { position: absolute; left: 12px; top: -6px; font-size: 10.5px; line-height: 1; color: var(--ink-4); background: var(--pane); padding-right: 4px; }
 .cal-hour:first-child span { top: 2px; }
-.cal-lane { position: absolute; top: 0; bottom: 0; left: 54px; right: 10px; cursor: crosshair; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.cal-lane { position: absolute; top: 0; bottom: 0; left: 54px; right: 10px; touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.cal-lane.creating { cursor: ns-resize; }
 .cal-lane.future { cursor: default; }
 .cal-future { position: absolute; left: 0; right: 0; bottom: 0; pointer-events: none; border-radius: 6px 6px 0 0;
   background: repeating-linear-gradient(-45deg, transparent 0 6px, color-mix(in oklab, var(--ink) 3.5%, transparent) 6px 7px); }
@@ -429,7 +445,10 @@ kbd { font: 400 11px/1 var(--mono); color: var(--ink-2); padding: 3px 5px; borde
 .cb .rz { position: absolute; left: 0; right: 0; bottom: 0; height: 7px; cursor: ns-resize; }
 .cb .rz::after { content: ""; position: absolute; left: 50%; bottom: 2px; width: 16px; height: 2px; margin-left: -8px; border-radius: 2px; background: currentColor; opacity: 0; transition: opacity 150ms var(--ease); }
 .cb.edit:hover .rz::after { opacity: .5; }
-.cb.edit { touch-action: none; }
+/* Touch: a block is only picked up after a long-press, so a swipe across it scrolls the calendar. */
+.cb { -webkit-touch-callout: none; }
+.cb.lift { box-shadow: inset 2.5px 0 0 var(--c), var(--edge), 0 12px 26px -12px #00000088; transform: scale(1.02); transition: transform 160ms var(--ease), box-shadow 160ms var(--ease); }
+.cb.draft.lift { transform: none; box-shadow: inset 0 0 0 1.5px var(--ink-2), 0 10px 24px -12px #00000066; }
 
 /* log / edit popover */
 .epop { width: 320px; padding: 8px; }

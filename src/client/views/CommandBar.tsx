@@ -134,7 +134,8 @@ function searchableTasks(ws: Workspace, today: string): Task[] {
     const prev = bySeries.get(t.seriesId)
     if (!prev || score(t) < score(prev)) bySeries.set(t.seriesId, t)
   }
-  return [...out, ...bySeries.values()]
+  // Equal scores keep this order: by day (later list last), then as the lists show them.
+  return [...out, ...bySeries.values()].sort((a, b) => (a.day === b.day ? a.order - b.order : a.day === null ? 1 : b.day === null ? -1 : a.day < b.day ? -1 : 1))
 }
 
 function buildItems(ws: Workspace, today: string): Item[] {

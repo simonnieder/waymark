@@ -5,6 +5,7 @@ import { liveGoals } from "../shared/review.ts"
 import { createStore, useStore } from "./lib/createStore.ts"
 import { toast } from "./ui.ts"
 import { noteSnapshot, sendFinished, sendStarted } from "./lib/activity.ts"
+import { landedAdds, placeInList } from "./lib/order.ts"
 
 /**
  * Client data layer.
@@ -47,7 +48,7 @@ const isDefaultRange = () => {
 }
 
 function recompute() {
-  const view = server ? pending.reduce((ws, p) => applyOptimistic(ws, p.cmd), server) : null
+  const view = server ? pending.reduce((ws, p) => applyOptimistic(ws, p.cmd, p.seq), server) : null
   data.set((s) => ({ ...s, view }))
 }
 
@@ -56,6 +57,10 @@ function accept(ws: Workspace) {
   const prev = server
   server = ws
   noteSnapshot(prev, ws)
+  // An add whose answer hasn't come back yet may already be in this snapshot: stop drawing its
+  // optimistic copy, or the list briefly shows the task twice.
+  const waiting = pending.map((p) => (p.rev === null ? p.cmd : null))
+  for (const i of landedAdds(prev?.tasks ?? null, ws.tasks, waiting)) pending[i].rev = ws.revision
   pending = pending.filter((p) => p.rev === null || p.rev > ws.revision)
   recompute()
 }
@@ -231,29 +236,25 @@ function isOptimistic(cmd: Command) {
   return OPTIMISTIC.has(cmd._tag)
 }
 
-const sortedDay = (tasks: readonly Task[], day: string | null, except?: string) =>
-  tasks.filter((t) => t.day === day && t.id !== except).sort((a, b) => a.order - b.order)
-
-function orderBefore(tasks: readonly Task[], day: string | null, beforeId: string | null | undefined, except: string, top = false) {
-  const list = sortedDay(tasks, day, except)
-  if (!list.length) return 0
-  if (beforeId) {
-    const i = list.findIndex((t) => t.id === beforeId)
-    if (i >= 0) return i === 0 ? list[0].order - 1 : (list[i - 1].order + list[i].order) / 2
-  }
-  return top ? list[0].order - 1 : list[list.length - 1].order + 1
+/** Order for a task placed into `day`, renumbering that list like the server does when it must. */
+function place(ws: Workspace, day: string | null, opts: { beforeId?: string | null; top?: boolean; except?: string }) {
+  const { order, renumber } = placeInList(ws.tasks, day, opts)
+  const tasks = renumber ? ws.tasks.map((t) => (renumber.has(t.id) ? { ...t, order: renumber.get(t.id)! } : t)) : ws.tasks
+  return { order, tasks }
 }
 
 function patchTask(ws: Workspace, id: string, f: (t: Task) => Task): Workspace {
   return { ...ws, tasks: ws.tasks.map((t) => (t.id === id ? f(t) : t)) }
 }
 
-function applyOptimistic(ws: Workspace, cmd: Command): Workspace {
+function applyOptimistic(ws: Workspace, cmd: Command, key: number): Workspace {
   switch (cmd._tag) {
     case "AddTask": {
-      const day = cmd.day ?? null
+      // As on the server: with only a beforeId, the task joins that task's list.
+      const day = cmd.day === undefined && cmd.beforeId ? (ws.tasks.find((t) => t.id === cmd.beforeId)?.day ?? null) : (cmd.day ?? null)
+      const at = place(ws, day, { beforeId: cmd.beforeId, top: ws.settings.newTaskPosition === "top" })
       const task: Task = {
-        id: `pending-${seq}-${cmd.title}`,
+        id: `pending-${key}-${cmd.title}`,
         title: cmd.title,
         notes: cmd.notes ?? "",
         questId: cmd.questId ?? null,
@@ -262,11 +263,11 @@ function applyOptimistic(ws: Workspace, cmd: Command): Workspace {
         durationMinutes: cmd.durationMinutes ?? null,
         done: false,
         doneAt: null,
-        order: orderBefore(ws.tasks, day, cmd.beforeId, "", ws.settings.newTaskPosition === "top"),
+        order: at.order,
         createdAt: Date.now(),
         seriesId: null,
       }
-      return { ...ws, tasks: [...ws.tasks, task] }
+      return { ...ws, tasks: [...at.tasks, task] }
     }
     case "UpdateTask":
       return patchTask(ws, cmd.id, (t) => {
@@ -276,7 +277,7 @@ function applyOptimistic(ws: Workspace, cmd: Command): Workspace {
         if (cmd.questId !== undefined) n.questId = cmd.questId
         if (cmd.day !== undefined && cmd.day !== t.day) {
           n.day = cmd.day
-          n.order = orderBefore(ws.tasks, cmd.day, null, t.id)
+          n.order = placeInList(ws.tasks, cmd.day, { except: t.id }).order
         }
         if (cmd.startMinute !== undefined) n.startMinute = cmd.startMinute
         if (cmd.durationMinutes !== undefined) n.durationMinutes = cmd.durationMinutes
@@ -284,12 +285,15 @@ function applyOptimistic(ws: Workspace, cmd: Command): Workspace {
       })
     case "SetTaskDone":
       return patchTask(ws, cmd.id, (t) => ({ ...t, done: cmd.done, doneAt: cmd.done ? Date.now() : null }))
-    case "MoveTask":
-      return patchTask(ws, cmd.id, (t) => ({
+    case "MoveTask": {
+      const at = place(ws, cmd.day, { beforeId: cmd.beforeId, except: cmd.id })
+      return patchTask({ ...ws, tasks: at.tasks }, cmd.id, (t) => ({
         ...t,
         day: cmd.day,
-        order: orderBefore(ws.tasks, cmd.day, cmd.beforeId, t.id),
+        order: at.order,
+        startMinute: cmd.day === null ? null : t.startMinute,
       }))
+    }
     case "DeleteTask":
       return {
         ...ws,

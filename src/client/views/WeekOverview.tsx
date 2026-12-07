@@ -66,7 +66,7 @@ export function WeekOverview(props: Props) {
 function WeekCol({ ws, quests, entries, now, today, day, span }: Props & { day: string; span: [number, number] }) {
   const past = day < today
   const isToday = day === today
-  const { over, props } = useDrop(past ? null : { day })
+  const { over, props } = useDrop(past ? null : { day, end: true })
   const all = tasksOn(ws, day)
   const open = all.filter((t) => !t.done)
   const done = all.length - open.length

@@ -8,13 +8,20 @@ import { entriesOnDay, type QuestMap } from "../lib/derive.ts"
 import { gapAround } from "../../shared/entries.ts"
 import { PhoneTools } from "../components/PhoneTools.tsx"
 import { patchView, useView } from "../state.ts"
+import { startHold } from "../lib/hold.ts"
 
 /**
  * The selected day as a vertical calendar of logged time. Only entries live here (tasks never
  * get a time of day). Drag empty space to log, drag a block to move it, drag its bottom edge
  * to resize, click it to edit. Everything snaps to 15 minutes, stops at "now", and stops at
  * the neighbouring blocks: logged time never overlaps.
+ *
+ * On a touch screen a swipe always scrolls. A tap on empty space offers a block to log, a tap
+ * on a block edits it; creating, moving or resizing by drag needs a long-press first.
  */
+
+/** Long-press before a touch picks up a block or starts a new one, ms. */
+export const CAL_HOLD_MS = 400
 
 const HOUR = 48
 const PX = HOUR / 60
@@ -43,10 +50,11 @@ interface Item {
   dim: boolean
 }
 
-type Drag =
-  | { kind: "new"; a: number; b: number; y0: number; touch: boolean }
+type Drag = (
+  | { kind: "new"; a: number; b: number; y0: number }
   | { kind: "move"; id: string; s0: number; e0: number; m0: number; y0: number; s: number; e: number; moved: boolean; el: Element }
   | { kind: "resize"; id: string; s0: number; e0: number; m0: number; s: number; e: number }
+) & { lift?: boolean }
 
 const snap = (m: number) => Math.round(m / SNAP) * SNAP
 const floorSnap = (m: number) => Math.floor(m / SNAP) * SNAP
@@ -58,6 +66,7 @@ export function DayCalendar({ ws, quests, entries, now, today }: Props) {
   const scrollRef = useRef<HTMLDivElement>(null)
   const laneRef = useRef<HTMLDivElement>(null)
   const dragRef = useRef<Drag | null>(null)
+  const holdRef = useRef<(() => void) | null>(null)
   const [drag, setDragState] = useState<Drag | null>(null)
   const setDrag = (d: Drag | null) => {
     dragRef.current = d
@@ -158,91 +167,119 @@ export function DayCalendar({ ws, quests, entries, now, today }: Props) {
     if (pop) return patchView({ cal: null })
     const m = minuteAt(ev.clientY)
     if (m >= limit) return // the hatched part: nothing to log there yet
-    const touch = ev.pointerType === "touch"
-    if (!touch) ev.preventDefault()
     const [lo, hi] = gap(m)
     if (hi - lo <= 0) return
     const a = Math.max(lo, floorSnap(m))
-    setDrag({ kind: "new", a, b: Math.min(a + SNAP, hi), y0: ev.clientY, touch })
-    track(
-      (e) => {
-        const d = dragRef.current
-        if (d?.kind !== "new" || d.touch) return
-        // The first slot stays anchored; the other edge follows the pointer.
-        const cur = minuteAt(e.clientY)
-        const start = cur < a ? Math.max(lo, fromM, Math.min(a, snap(cur))) : a
-        const end = cur < a ? Math.min(a + SNAP, hi) : Math.min(hi, Math.max(a + SNAP, snap(cur)))
-        setDrag({ ...d, a: start, b: end })
-      },
-      (e) => {
-        const d = dragRef.current
-        setDrag(null)
-        if (d?.kind !== "new") return
-        let s = Math.min(d.a, d.b)
-        let en = Math.max(d.a, d.b)
-        if (Math.abs(e.clientY - d.y0) < 4) {
-          // A click logs a 30-minute block that ends at the slot, or at now.
-          s = a
-          en = Math.min(a + 30, hi)
-        }
-        en = Math.min(en, hi)
-        if (en <= s) return
-        const r = laneRef.current!.getBoundingClientRect()
-        patchView({
-          cal: { mode: "new", start: base + s * 60000, end: base + en * 60000, x: r.right, y: r.top + y(s), left: r.left },
-        })
-      },
-    )
+    const y0 = ev.clientY
+    /** The first slot stays anchored; the other edge follows the pointer. */
+    const extend = (clientY: number) => {
+      const d = dragRef.current
+      if (d?.kind !== "new") return
+      const cur = minuteAt(clientY)
+      const start = cur < a ? Math.max(lo, fromM, Math.min(a, snap(cur))) : a
+      const end = cur < a ? Math.min(a + SNAP, hi) : Math.min(hi, Math.max(a + SNAP, snap(cur)))
+      setDrag({ ...d, a: start, b: end })
+    }
+    const offer = (s: number, en: number) => {
+      en = Math.min(en, hi)
+      if (en <= s) return
+      const r = laneRef.current!.getBoundingClientRect()
+      patchView({ cal: { mode: "new", start: base + s * 60000, end: base + en * 60000, x: r.right, y: r.top + y(s), left: r.left } })
+    }
+    const finish = (clientY: number) => {
+      const d = dragRef.current
+      setDrag(null)
+      if (d?.kind !== "new") return
+      // A click (or a hold without dragging) logs a 30-minute block that ends at the slot, or at now.
+      if (Math.abs(clientY - y0) < 4) return offer(a, a + 30)
+      offer(Math.min(d.a, d.b), Math.max(d.a, d.b))
+    }
+    if (ev.pointerType === "touch") {
+      holdRef.current?.()
+      holdRef.current = startHold(
+        { clientX: ev.clientX, clientY: ev.clientY, pointerId: ev.pointerId },
+        {
+          onHold: () => setDrag({ kind: "new", a, b: Math.min(a + SNAP, hi), y0, lift: true }),
+          onMove: (p) => extend(p.clientY),
+          onDrop: (p) => finish(p.clientY),
+          onTap: () => offer(a, a + 30),
+          onAbort: () => setDrag(null),
+        },
+        CAL_HOLD_MS,
+      )
+      return
+    }
+    ev.preventDefault()
+    setDrag({ kind: "new", a, b: Math.min(a + SNAP, hi), y0 })
+    track((e) => extend(e.clientY), (e) => finish(e.clientY))
   }
 
   function onBlockDown(ev: ReactPointerEvent<HTMLDivElement>, it: Item) {
     if (ev.button !== 0) return
     ev.stopPropagation()
     if (!it.editable) return
-    if (ev.pointerType !== "touch") ev.preventDefault()
+    const touch = ev.pointerType === "touch"
     const el = ev.currentTarget
     const m0 = minuteAt(ev.clientY)
-    const resize = (ev.target as Element).classList.contains("rz")
-    setDrag(
+    const box = el.getBoundingClientRect()
+    // A fingertip can't find the 7px handle: on touch the bottom 14px of a tall enough block resize it.
+    const resize = (ev.target as Element).classList.contains("rz") || (touch && box.height >= 36 && ev.clientY > box.bottom - 14)
+    const pick = (lift: boolean): Drag =>
       resize
-        ? { kind: "resize", id: it.id, s0: it.s, e0: it.e, m0, s: it.s, e: it.e }
-        : { kind: "move", id: it.id, s0: it.s, e0: it.e, m0, y0: ev.clientY, s: it.s, e: it.e, moved: false, el },
-    )
-    track(
-      (e) => {
-        const d = dragRef.current
-        if (!d || d.kind === "new") return
-        const dm = minuteAt(e.clientY) - d.m0
-        // Snap against the neighbours on either side of where the block sits now.
-        const [lo, hi] = gap(d.s0, d.id)
-        if (d.kind === "resize") {
-          const end = Math.min(hi, Math.max(d.s0 + SNAP, snap(d.e0 + dm)))
-          setDrag({ ...d, e: end })
-        } else {
-          const len = d.e0 - d.s0
-          const s = Math.max(lo, Math.min(hi - len, snap(d.s0 + dm)))
-          setDrag({ ...d, s, e: s + len, moved: d.moved || Math.abs(e.clientY - d.y0) > 3 })
-        }
-      },
-      () => {
-        const d = dragRef.current
-        setDrag(null)
-        if (!d || d.kind === "new") return
-        if (d.kind === "move" && !d.moved) {
-          const r = d.el.getBoundingClientRect()
-          return patchView({ cal: { mode: "edit", id: d.id, x: r.right, y: r.top, left: r.left } })
-        }
-        if (d.s === d.s0 && d.e === d.e0) return
-        const start = base + Math.round(d.s * 60000)
-        const end = Math.min(Date.now(), base + Math.round(d.e * 60000))
-        const span = `${minuteLabel(Math.round(d.s))}–${minuteLabel(Math.round(d.e) % 1440)}`
-        void updateEntry(
-          d.id,
-          d.kind === "move" ? { start, end } : { end },
-          d.kind === "move" ? `Moved “${it.title}” to ${span}` : `“${it.title}” now ${formatDuration(end - start)}`,
-        )
-      },
-    )
+        ? { kind: "resize", id: it.id, s0: it.s, e0: it.e, m0, s: it.s, e: it.e, lift }
+        : { kind: "move", id: it.id, s0: it.s, e0: it.e, m0, y0: ev.clientY, s: it.s, e: it.e, moved: false, el, lift }
+    const follow = (clientY: number) => {
+      const d = dragRef.current
+      if (!d || d.kind === "new") return
+      const dm = minuteAt(clientY) - d.m0
+      // Snap against the neighbours on either side of where the block sits now.
+      const [lo, hi] = gap(d.s0, d.id)
+      if (d.kind === "resize") {
+        const end = Math.min(hi, Math.max(d.s0 + SNAP, snap(d.e0 + dm)))
+        setDrag({ ...d, e: end })
+      } else {
+        const len = d.e0 - d.s0
+        const s = Math.max(lo, Math.min(hi - len, snap(d.s0 + dm)))
+        setDrag({ ...d, s, e: s + len, moved: d.moved || Math.abs(clientY - d.y0) > 3 })
+      }
+    }
+    const edit = () => {
+      const r = el.getBoundingClientRect()
+      patchView({ cal: { mode: "edit", id: it.id, x: r.right, y: r.top, left: r.left } })
+    }
+    const commit = () => {
+      const d = dragRef.current
+      setDrag(null)
+      if (!d || d.kind === "new") return
+      if (d.kind === "move" && !d.moved) return d.lift ? undefined : edit()
+      if (d.s === d.s0 && d.e === d.e0) return
+      const start = base + Math.round(d.s * 60000)
+      const end = Math.min(Date.now(), base + Math.round(d.e * 60000))
+      const span = `${minuteLabel(Math.round(d.s))}–${minuteLabel(Math.round(d.e) % 1440)}`
+      void updateEntry(
+        d.id,
+        d.kind === "move" ? { start, end } : { end },
+        d.kind === "move" ? `Moved “${it.title}” to ${span}` : `“${it.title}” now ${formatDuration(end - start)}`,
+      )
+    }
+    if (touch) {
+      holdRef.current?.()
+      holdRef.current = startHold(
+        { clientX: ev.clientX, clientY: ev.clientY, pointerId: ev.pointerId },
+        {
+          onHold: () => setDrag(pick(true)),
+          onMove: (p) => follow(p.clientY),
+          onDrop: commit,
+          onTap: edit,
+          onAbort: () => setDrag(null),
+        },
+        CAL_HOLD_MS,
+      )
+      return
+    }
+    ev.preventDefault()
+    setDrag(pick(false))
+    track((e) => follow(e.clientY), commit)
   }
 
   const hours = []
@@ -267,9 +304,8 @@ export function DayCalendar({ ws, quests, entries, now, today }: Props) {
           ))}
           <div
             ref={laneRef}
-            className={`cal-lane${future ? " future" : ""}`}
+            className={`cal-lane${future ? " future" : ""}${drag?.kind === "new" ? " creating" : ""}`}
             onPointerDown={onLaneDown}
-            title={future ? undefined : "Drag to log time"}
           >
             {limit < toH * 60 && (
               <div className="cal-future" style={{ top: Math.max(0, y(Math.max(limit, fromM))) }} aria-hidden="true" />
@@ -279,14 +315,14 @@ export function DayCalendar({ ws, quests, entries, now, today }: Props) {
               const style = { top: y(it.s) + 1, height: h, "--c": it.color ?? "var(--ink)" } as CSSProperties
               if (it.id === DRAFT_ID)
                 return (
-                  <div key={it.id} className="cb draft" style={style}>
+                  <div key={it.id} className={`cb draft${drag?.lift ? " lift" : ""}`} style={style}>
                     <span className="cd mono">
                       {minuteLabel(Math.round(it.s))}–{minuteLabel(Math.round(it.e) % 1440)}
                     </span>
                   </div>
                 )
               const dragging = drag && drag.kind !== "new" && drag.id === it.id
-              const cls = ["cb", it.quiet && "quiet", it.dim && "dim", it.live && "live", h < 36 && "short", h < 16 && "tiny", dragging && "dragging", popId === it.id && "sel", it.editable && "edit"]
+              const cls = ["cb", it.quiet && "quiet", it.dim && "dim", it.live && "live", h < 36 && "short", h < 16 && "tiny", dragging && "dragging", dragging && drag.lift && "lift", popId === it.id && "sel", it.editable && "edit"]
                 .filter(Boolean)
                 .join(" ")
               return (

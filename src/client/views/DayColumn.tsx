@@ -86,7 +86,7 @@ export function DayColumn({ ws, quests, entries, now, today }: Props) {
   const [a, b] = dayBounds(d)
   const logged = msBetween(entries, a, b)
   const running = ws.timer ? ws.tasks.find((t) => t.id === ws.timer!.taskId) : undefined
-  const listDrop = useDrop(past ? null : { day: d })
+  const listDrop = useDrop(past ? null : { day: d, end: true })
   const recent = act && now - act.at < 2500 ? new Set(act.taskIds) : null
 
   const kind = past ? "past" : isToday ? "today" : "future"
