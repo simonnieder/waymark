@@ -20,7 +20,9 @@ export function DotMatrix({
   /** Extra class for the dot at column x, row y (lit or not). */
   dotClass?: (x: number, y: number, on: boolean) => string | undefined
 }) {
-  const p = Math.max(2, Math.round(pitch))
+  // Snap the pitch to whole device pixels (at least 2), so small readouts stay crisp on 2x/3x screens.
+  const dpr = typeof window === "undefined" ? 1 : window.devicePixelRatio || 1
+  const p = Math.max(2, Math.round(pitch * dpr)) / dpr
   const h = rows.length
   const w = rows[0]?.length ?? 0
   const r = p * 0.38
@@ -61,9 +63,9 @@ export function DotClock({ ms, pitch = 4, className = "", label }: { ms: number;
 }
 
 /** The idle counter: same font at minute resolution (H:MM), drawn dim. */
-export function DotIdle({ ms, pitch = 3 }: { ms: number; pitch?: number }) {
+export function DotIdle({ ms, pitch = 3, label }: { ms: number; pitch?: number; label?: string }) {
   const text = ledIdleText(ms)
-  return <DotMatrix rows={layoutText(text).rows} pitch={pitch} className="clock idle" label={`Idle ${text}`} />
+  return <DotMatrix rows={layoutText(text).rows} pitch={pitch} className="clock idle" label={label ?? `Idle ${text}`} />
 }
 
 /** Progress toward an estimate: a row of dots filling up; the next one breathes. */

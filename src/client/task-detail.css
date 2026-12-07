@@ -8,9 +8,6 @@
 /* Wide screens: the panel is a pane; the day view makes room instead of being covered. */
 @media (min-width: 1180px) {
   :root.detail-open .app > .main, :root.detail-open .app > .rv { margin-right: 446px; transition: margin 240ms var(--ease-out); }
-  /* The day list is narrower while the pane is open: the running note stacks under the title. */
-  :root.detail-open .nowline.run .ntx { flex-direction: column; align-items: flex-start; gap: 1px; }
-  :root.detail-open .nowline .ndone { display: none; }
 }
 .td-in { display: flex; flex-direction: column; min-height: 0; flex: 1; outline: none; }
 .td-head { display: flex; align-items: center; gap: 10px; padding: 14px 12px 4px 22px; min-height: 44px; }

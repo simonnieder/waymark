@@ -538,31 +538,38 @@ h1 .dim { color: var(--ink-3); }
 .led.bar .next { animation: breathe 2s var(--ease) infinite; }
 @keyframes breathe { 0%, 100% { opacity: .16; } 50% { opacity: .7; } }
 
-/* The Now line: today's timer, one quiet line under the summary. */
-.nowline { margin-top: 16px; min-width: 0; }
-.nowline .nr { display: flex; align-items: center; gap: 12px; min-height: 34px; min-width: 0; }
-.nowline .ic { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; flex: none; }
-.nowline .nt { font-size: 15.5px; letter-spacing: -0.012em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-.nowline .nmeta { color: var(--ink-3); font-size: 13px; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; overflow: hidden; min-width: 0; flex: 0 100 auto; }
-.nowline .nmeta .naim, .nowline .nmeta .nago { overflow: hidden; text-overflow: ellipsis; }
-.nowline .nplay { all: unset; box-sizing: border-box; cursor: pointer; display: inline-flex; align-items: center; gap: 12px; min-width: 0; flex: 0 1 auto; border-radius: 999px; padding-right: 4px; color: var(--ink); }
-.nowline .nplay .ic { background: color-mix(in oklab, var(--c) 16%, transparent); color: var(--c); transition: background 150ms var(--ease); }
-.nowline .nplay:hover .ic { background: color-mix(in oklab, var(--c) 28%, transparent); }
-.nowline .nplay:focus-visible { box-shadow: 0 0 0 1.5px var(--line-lit); }
-.nowline .nplay svg { width: 11px; height: 11px; fill: currentColor; margin-left: 1px; }
-.nowline .nkey { flex: none; }
-.nowline .nidle { display: flex; align-items: center; gap: 10px; margin-top: 6px; min-height: 21px; font-size: 12.5px; color: var(--ink-3); min-width: 0; }
-.nowline .nidle .tx { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-.nowline .nidle b { font-weight: 400; color: var(--ink-2); }
-.nowline.run .ntx { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 12px; }
-.nowline.run .nt { cursor: pointer; flex: 0 1 auto; max-width: 100%; }
-.nowline.run .nmeta { display: block; text-overflow: ellipsis; max-width: 100%; }
+/* The Now line: today's timer as one quiet status row that reads as part of the summary.
+   Glyph, title, dot-matrix readout on the right. Nothing shouts; the S hint shows on hover. */
+.nowline { margin-top: 6px; min-width: 0; font-size: 14.5px; }
+.nowline .nr { display: flex; align-items: center; gap: 10px; min-height: 28px; min-width: 0; }
+.nowline .nic { width: 14px; height: 14px; display: grid; place-items: center; flex: none; color: var(--c); }
+.nowline .nic svg { width: 9px; height: 9px; fill: currentColor; }
+.nowline .nic .pulse { width: 6px; height: 6px; }
+.nowline .nt { letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.nowline .nt.quiet { color: var(--ink-3); }
+.nowline .nplay { all: unset; box-sizing: border-box; cursor: pointer; display: inline-flex; align-items: center; gap: 10px; min-width: 0; flex: 0 1 auto; padding: 4px 6px 4px 0; border-radius: 6px; color: var(--ink-2); transition: color 150ms var(--ease); }
+.nowline .nplay:hover { color: var(--ink); }
+.nowline .nplay:focus-visible, .nowline .nstop:focus-visible { box-shadow: 0 0 0 1.5px var(--line-lit); }
+.nowline .nkey { flex: none; opacity: 0; transition: opacity 150ms var(--ease); padding: 2px 4px; font-size: 10px; }
+.nowline:hover .nkey, .nowline :focus-visible .nkey { opacity: 1; }
+.nowline .nclock { margin-left: auto; flex: none; color: var(--ink); display: flex; align-items: center; }
+.nowline.run .nt { cursor: pointer; color: var(--ink); flex: 0 1 auto; }
 .nowline.run .nt:hover { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line-lit); }
-.nowline .nclock { color: var(--ink); flex: none; }
-.nowline .nstop, .nowline .ndone { height: 30px; flex: none; }
-.nowline .nstop kbd { margin-right: -5px; }
-.nowline .nr2 { display: flex; align-items: center; gap: 12px; margin: 6px 0 0 40px; }
-.nowline .nfb { font-family: var(--mono); font-size: 11px; color: var(--ink-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.nowline .nstop { all: unset; box-sizing: border-box; cursor: pointer; flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 6px 0 6px 6px; margin-left: -2px; border-radius: 6px; }
+.nowline .nstop .stopdot { opacity: .6; transition: opacity 150ms var(--ease); }
+.nowline .nstop:hover .stopdot { opacity: 1; }
+.nowline .nr2 { display: flex; align-items: center; gap: 10px; margin-left: 24px; }
+.nowline .nfb { font-family: var(--mono); font-size: 10.5px; color: var(--ink-3); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.nowline .led.bar .off { opacity: .12; }
+/* Small dots read fainter than big ones: the idle readout is dim, but legible. */
+.nowline .led.clock.idle { color: var(--ink-2); }
+.nowline .led.clock.idle .off { opacity: .06; }
+@media (hover: none) { .nowline .nkey { display: none; } }
+/* Touch: 44pt targets come from padding, not from a bigger look. */
+@media (pointer: coarse) {
+  .nowline .nplay, .nowline .nstop { padding-block: 12px; margin-block: -8px; }
+  .nowline .nstop { padding-inline: 14px 6px; margin-right: -6px; }
+}
 .stopdot { width: 7px; height: 7px; border-radius: 2px; background: var(--fail); display: block; }
 
 .ghostwrap .meta { display: flex; gap: 14px; margin: 8px 11px 0; font-size: 12px; color: var(--ink-3); min-width: 0; }

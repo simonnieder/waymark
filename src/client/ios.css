@@ -69,15 +69,9 @@ html.ios-pwa.kb .qsug { top: auto; bottom: calc(100% + 4px); }
   /* Only one aim today: the filter has nothing to choose between. */
   .afilter.few { display: none; }
   .afilter { margin-top: 14px; }
-  /* Now line: the title and its note stack; the timer keys are desktop-only. */
-  .nowline { margin-top: 12px; }
-  .nowline .nt { font-size: 15px; }
-  .nowline .nkey, .nowline .nstop kbd { display: none; }
-  .nowline.idle .nmeta:has(.nago) .naim, .nowline.idle .nmeta:has(.nago) .glyph, .nowline .nsep { display: none; }
-  .nowline.run .ntx { flex-direction: column; align-items: flex-start; gap: 1px; }
-  .nowline.run .nmeta { font-size: 12px; max-width: 100%; }
-  .nowline .ndone { display: none; }
-  .nowline .nstop { height: 34px; }
+  /* Now line: same quiet row as desktop, at the summary's size; the timer key is desktop-only. */
+  .nowline { font-size: 14px; }
+  .nowline .nkey { display: none; }
   .lbl { margin-top: 20px; margin-bottom: 6px; }
   /* Rows: swipe for delete, the detail sheet for moving; play stays. */
   .row .mv { display: none; }
