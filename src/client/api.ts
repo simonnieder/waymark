@@ -1,6 +1,7 @@
 import type { Command, CommandResult } from "../shared/commands.ts"
 import type { Entry, Quest, Task, Workspace } from "../shared/domain.ts"
 import { addDays, startOfWeek, toDay } from "../shared/dates.ts"
+import { snapStart } from "../shared/entries.ts"
 import { liveGoals } from "../shared/review.ts"
 import { createStore, useStore } from "./lib/createStore.ts"
 import { toast } from "./ui.ts"
@@ -327,10 +328,11 @@ function applyOptimistic(ws: Workspace, cmd: Command, key: number): Workspace {
       }
     case "StartTimer": {
       const stopped = ws.timer ? stopEntry(ws) : null
+      const entries = stopped ? [...ws.entries, stopped] : ws.entries
       return {
         ...ws,
-        entries: stopped ? [...ws.entries, stopped] : ws.entries,
-        timer: { taskId: cmd.taskId, start: Date.now() },
+        entries,
+        timer: { taskId: cmd.taskId, start: snapStart(entries, Date.now()) },
       }
     }
     case "StopTimer": {

@@ -121,3 +121,13 @@ export function planImport(
   }
   return plan
 }
+
+/** A gap shorter than this between blocks is closed: the new timer starts where the last block ended. */
+export const SNAP_GAP_MS = 60_000
+
+/** Where a timer started at `now` begins: `now`, or the end of a block that finished under a minute ago. */
+export function snapStart(entries: ReadonlyArray<{ readonly end: number }>, now: number): number {
+  let latest = -Infinity
+  for (const e of entries) if (e.end <= now && e.end > latest) latest = e.end
+  return now - latest < SNAP_GAP_MS ? latest : now
+}

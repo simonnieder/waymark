@@ -3,7 +3,7 @@ import type { Command } from "../shared/commands.ts"
 import { addDays, startOfWeek, toDay } from "../shared/dates.ts"
 import type { Entry, Quest, RecurrenceRule, Task, Workspace } from "../shared/domain.ts"
 import { QUEST_COLORS } from "../shared/aims.ts"
-import { findOverlap, freeSegments, overlapMessage, planImport } from "../shared/entries.ts"
+import { findOverlap, freeSegments, overlapMessage, planImport, snapStart } from "../shared/entries.ts"
 import { matches, occurrencesBetween, seriesStart } from "../shared/recurrence.ts"
 import { liveGoals, MAX_FOCUS_AIMS } from "../shared/review.ts"
 import {
@@ -399,7 +399,7 @@ export function applyCommand(d: Draft, cmd: Command, ctx: Ctx): Effect.Effect<Re
         const t = yield* findTask(d, cmd.taskId)
         if (d.timer?.taskId === t.id) return undefined
         stopAndLog(d, ctx)
-        d.timer = { taskId: t.id, start: ctx.now }
+        d.timer = { taskId: t.id, start: snapStart(d.entries, ctx.now) }
         return undefined
       })
     case "StopTimer":

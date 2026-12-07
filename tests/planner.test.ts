@@ -80,6 +80,39 @@ test("timer: start/stop logs entries with the task's quest; short runs dropped; 
     }),
   ))
 
+test("timer: starting within a minute of the last block starts where it ended", () =>
+  withPlanner(
+    Effect.gen(function* () {
+      const a = yield* addTask("A")
+      const b = yield* addTask("B")
+      yield* exec({ _tag: "StartTimer", taskId: a })
+      yield* TestClock.adjust("20 minutes")
+      yield* exec({ _tag: "StopTimer" })
+      const firstEnd = (yield* ws).entries[0].end
+
+      yield* TestClock.adjust("45 seconds") // short break: same task picks up where it stopped
+      yield* exec({ _tag: "StartTimer", taskId: a })
+      assert.equal((yield* ws).timer?.start, firstEnd)
+      yield* TestClock.adjust("10 minutes")
+      yield* exec({ _tag: "StopTimer" })
+      let w = yield* ws
+      assert.equal(w.entries.length, 2)
+      assert.equal(w.entries[1].start, firstEnd)
+      const secondEnd = w.entries[1].end
+
+      yield* TestClock.adjust("50 seconds") // another task, still within a minute: adjacent
+      yield* exec({ _tag: "StartTimer", taskId: b })
+      assert.equal((yield* ws).timer?.start, secondEnd)
+      yield* TestClock.adjust("5 minutes")
+      yield* exec({ _tag: "StopTimer" })
+
+      yield* TestClock.adjust("2 minutes") // a real break stays a gap
+      yield* exec({ _tag: "StartTimer", taskId: a })
+      w = yield* ws
+      assert.equal(w.timer?.start, w.entries[2].end + 2 * MIN)
+    }),
+  ))
+
 test("LogTime / UpdateEntry reject bad ranges", () =>
   withPlanner(
     Effect.gen(function* () {
