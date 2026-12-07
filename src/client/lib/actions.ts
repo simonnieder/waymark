@@ -126,6 +126,7 @@ export async function setTaskAim(id: string, questId: string | null) {
 /**
  * Quick-add. `target` is the list the input belongs to: a day, or later (null)
  * for an aim. Trailing `#aim` and `@day` tokens, and chips picked on touch (`overrides`), override it.
+ * A bare `#aim` with no title adds a task named after that aim.
  */
 export async function quickAdd(
   input: string,
@@ -137,6 +138,8 @@ export async function quickAdd(
   const today = toDay()
   const active = w.quests.filter((q) => q.status === "active")
   const p = parseQuickAdd(input, active, today, overrides)
+  // Just `#genai`: the task is named after the aim.
+  if (!p.title && p.questId) p.title = w.quests.find((q) => q.id === p.questId)?.title ?? ""
   if (!p.title) return null
   let day = p.day !== undefined ? p.day : target.day
   if (day !== null && day < today) day = today
