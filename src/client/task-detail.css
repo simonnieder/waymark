@@ -175,3 +175,10 @@
 @media (prefers-reduced-motion: reduce) {
   .tdetail, .tdetail.show { transition: none; }
 }
+
+/* The day list is narrower while the pane is open: let the Now card wrap as it does on a phone. */
+@media (min-width: 1180px) {
+  :root.detail-open .now { flex-wrap: wrap; gap: 12px; }
+  :root.detail-open .now .nl { flex-basis: 100%; }
+  :root.detail-open .now .nclock { font-size: 30px; flex: 1; }
+}
