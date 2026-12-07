@@ -1,6 +1,7 @@
 import { fileURLToPath } from "node:url"
 import { NodeRuntime } from "@effect/platform-node"
 import { Effect, Layer } from "effect"
+import { harkBridge } from "./hark.ts"
 import { serveHttp } from "./http.ts"
 import { plannerLayer } from "./planner.ts"
 import { defaultDataPath, fileStore } from "./store.ts"
@@ -16,6 +17,7 @@ const AppLayer = plannerLayer().pipe(Layer.provide(fileStore(dataPath)))
 
 const program = Effect.gen(function* () {
   yield* serveHttp({ host, port, staticDir })
+  yield* harkBridge
   yield* Effect.logInfo(`Waymark listening on http://${host}:${port} (data: ${dataPath}; MCP at /mcp)`)
   return yield* Effect.never
 }).pipe(Effect.scoped, Effect.provide(AppLayer))
