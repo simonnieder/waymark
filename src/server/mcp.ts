@@ -450,8 +450,8 @@ export function createMcpServer(context: Context.Context<Planner>): McpServer {
         .array(z.union([z.number().int().min(0).max(6), z.string()]))
         .optional()
         .describe('Weekly only: 0=Mon…6=Sun or names like "mon". Default: the start day\'s weekday'),
-      start: dayArg.optional().describe("First occurrence; defaults to the task's day"),
-      until: dayArg.nullable().optional().describe("Last possible occurrence"),
+      start: dayArg.optional().describe("First occurrence; defaults to the task's day for a new repeat; a task that already repeats keeps its series start"),
+      until: dayArg.nullable().optional().describe("Last possible occurrence (only to end the repeat on a date; must not be before start). Omit or null: repeats with no end"),
     },
     (a) =>
       Effect.gen(function* () {

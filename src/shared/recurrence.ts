@@ -50,3 +50,16 @@ export function describe(rule: RecurrenceRule | null | undefined): string {
   if (rule.until) s += `, until ${rule.until}`
   return s
 }
+
+/**
+ * Where a series starts when a task is made to repeat (SetRecurrence). An explicit start wins.
+ * An existing series keeps its start, so changing the rule from any copy never moves the
+ * series forward and drops the days in between; only a task that sits before that start
+ * (moved there) pulls it back to its own day. A new series starts on the task's day, or
+ * today for a task on a later list.
+ */
+export function seriesStart(o: { explicit?: string | null; taskDay: string | null; current?: string | null; today: string }): string {
+  if (o.explicit) return o.explicit
+  if (o.current) return o.taskDay && o.taskDay < o.current ? o.taskDay : o.current
+  return o.taskDay ?? o.today
+}

@@ -4,7 +4,7 @@ import { addDays, startOfWeek, toDay } from "../shared/dates.ts"
 import type { Entry, Quest, RecurrenceRule, Task, Workspace } from "../shared/domain.ts"
 import { QUEST_COLORS } from "../shared/aims.ts"
 import { findOverlap, freeSegments, overlapMessage, planImport } from "../shared/entries.ts"
-import { occurrencesBetween } from "../shared/recurrence.ts"
+import { matches, occurrencesBetween, seriesStart } from "../shared/recurrence.ts"
 import { liveGoals, MAX_FOCUS_AIMS } from "../shared/review.ts"
 import {
   type DomainError,
@@ -147,10 +147,11 @@ function normalizeRule(rule: RecurrenceRule): Effect.Effect<Types.DeepMutable<Re
   if (rule.weekdays?.some((w) => !Number.isInteger(w) || w < 0 || w > 6))
     return invalid("weekdays must be integers 0 (Monday) … 6 (Sunday)")
   if (rule.until && rule.until < rule.start) return invalid("until must not be before start")
+  const { weekdays, ...rest } = rule
   return Effect.succeed({
-    ...rule,
+    ...rest,
     interval,
-    weekdays: rule.freq === "weekly" && rule.weekdays?.length ? [...new Set(rule.weekdays)].sort() : undefined,
+    ...(rule.freq === "weekly" && weekdays?.length ? { weekdays: [...new Set(weekdays)].sort() } : {}),
     until: rule.until ?? null,
   })
 }
@@ -211,11 +212,15 @@ function removeSeries(d: Draft, ctx: Ctx, seriesId: string, keep?: string) {
   d.series = d.series.filter((s) => s.id !== seriesId)
 }
 
-/** A recurring copy left its day: remember the day so it isn't re-materialized. */
+/**
+ * A recurring copy left its day: remember the day so it isn't re-materialized. Only that
+ * occurrence is skipped; the series rule (start, until) never changes. A day the rule doesn't
+ * land on (a copy moved there earlier) has nothing to skip.
+ */
 function skipDay(d: Draft, task: DTask, newDay: string | null) {
   if (!task.seriesId || !task.day || task.day === newDay) return
   const s = d.series.find((x) => x.id === task.seriesId)
-  if (s && !s.skipped.includes(task.day)) s.skipped.push(task.day)
+  if (s && matches(s.rule, task.day) && !s.skipped.includes(task.day)) s.skipped.push(task.day)
 }
 
 // ---------------------------------------------------------------------------
@@ -644,15 +649,21 @@ function setRecurrence(d: Draft, cmd: Cmd<"SetRecurrence">, ctx: Ctx) {
       return undefined
     }
 
-    const start = cmd.rule.start ?? t.day ?? ctx.today
+    // An existing series keeps its start: re-anchoring it on the edited copy's day used to
+    // drop every copy before that day (and with an end date on it, the whole series).
+    const start = seriesStart({ explicit: cmd.rule.start, taskDay: t.day, current: existing?.rule.start, today: ctx.today })
     const rule = yield* normalizeRule({ ...cmd.rule, start })
     if (t.day === null) {
-      t.order = yield* placeOrder(d, start, { position: "bottom", excludeId: t.id })
-      t.day = start
+      const day = start < ctx.today ? ctx.today : start
+      t.order = yield* placeOrder(d, day, { position: "bottom", excludeId: t.id })
+      t.day = day
     }
 
     if (existing) {
+      // A new rule re-plans the future: undone copies from today on are re-created from it,
+      // and days skipped under the old rule (deleted or moved-away copies) no longer apply.
       existing.rule = rule
+      existing.skipped = existing.skipped.filter((day) => day < ctx.today)
       const doomed = d.tasks
         .filter((c) => c.seriesId === existing.id && c.id !== t.id && !c.done && c.day && c.day >= ctx.today)
         .map((c) => c.id)

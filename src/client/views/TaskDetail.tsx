@@ -14,6 +14,7 @@ import { activeQuests, type QuestMap } from "../lib/derive.ts"
 import { clock, dur, plural, shortDate } from "../lib/format.ts"
 import { checklistCount, toggleChecklist } from "../lib/markdown.ts"
 import { draftCommands, isDirty, liveFields, merged, needsScope, type Scope, type TaskEdits, withTitleInput } from "../lib/taskDraft.ts"
+import { previewRule } from "../lib/repeat.ts"
 import { patchView, view } from "../state.ts"
 import { ui } from "../ui.ts"
 import { AIM, cap, NO_AIM } from "../words.ts"
@@ -80,7 +81,8 @@ function Panel({ ws, task: t, quests, entries, now, today }: Props & { task: Tas
   const q = quests.get(t.questId ?? "")
   const recurring = !!t.seriesId
   const running = ws.timer?.taskId === t.id
-  const rule = t.seriesId ? ws.series.find((s) => s.id === t.seriesId)?.rule : undefined
+  const series = t.seriesId ? ws.series.find((s) => s.id === t.seriesId) : undefined
+  const rule = series?.rule
   const live = liveFields(t, rule)
 
   // The draft: only the fields the user changed, laid over the live task.
@@ -245,7 +247,13 @@ function Panel({ ws, task: t, quests, entries, now, today }: Props & { task: Tas
               />
             </span>
           </div>
-          <RepeatEditor value={d.repeat} start={d.day ?? today} today={today} onChange={(repeat) => edit({ repeat })} />
+          <RepeatEditor
+            value={d.repeat}
+            day={d.day ?? today}
+            preview={d.repeat ? previewRule({ draft: d.repeat, series, taskDay: d.day, movedFrom: series ? t.day : null, today }) : null}
+            today={today}
+            onChange={(repeat) => edit({ repeat })}
+          />
         </div>
 
         <Notes text={d.notes} onChange={(notes) => edit({ notes })} />

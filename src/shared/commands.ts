@@ -48,7 +48,7 @@ export const DeleteTask = Schema.TaggedStruct("DeleteTask", {
   }),
 })
 
-/** Same as RecurrenceRule, but `start` may be omitted (defaults to the task's day, else today). */
+/** Same as RecurrenceRule, but `start` may be omitted: a new series starts on the task's day (else today); an existing series keeps its start. */
 export const RecurrenceRuleInput = Schema.Struct({
   ...RecurrenceRule.fields,
   start: Schema.optional(Day),

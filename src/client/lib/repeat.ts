@@ -1,6 +1,6 @@
 import { addDays, weekdayIndex } from "../../shared/dates.ts"
 import type { RecurrenceRule } from "../../shared/domain.ts"
-import { matches } from "../../shared/recurrence.ts"
+import { matches, seriesStart } from "../../shared/recurrence.ts"
 
 /** The repeat menu's choices, mapped to and from the server's RecurrenceRule. */
 export type Preset = "never" | "daily" | "weekdays" | "weekly" | "monthly" | "yearly" | "custom"
@@ -87,13 +87,40 @@ export function toggleWeekday(days: readonly number[], d: number): number[] {
 
 export const sameDraft = (a: RuleDraft | null, b: RuleDraft | null) => JSON.stringify(a && draftOf(a)) === JSON.stringify(b && draftOf(b))
 
-/** The next `n` days the rule lands on, from `from` (inclusive). Looks at most ~11 years ahead. */
-export function nextOccurrences(rule: RecurrenceRule, from: string, n = 3): string[] {
+/**
+ * The next `n` days the rule lands on, from `from` (inclusive), leaving out `skipped` days the
+ * server won't re-create. Looks at most ~11 years ahead.
+ */
+export function nextOccurrences(rule: RecurrenceRule, from: string, n = 3, skipped: readonly string[] = []): string[] {
   const out: string[] = []
   let d = from < rule.start ? rule.start : from
   for (let i = 0; i < 4000 && out.length < n; i++, d = addDays(d, 1)) {
     if (rule.until && d > rule.until) break
-    if (matches(rule, d)) out.push(d)
+    if (matches(rule, d) && !skipped.includes(d)) out.push(d)
   }
   return out
+}
+
+/**
+ * What the repeat editor previews: the rule the server will store and the days it will skip.
+ * Mirrors SetRecurrence: an existing series keeps its start (see seriesStart), and a changed
+ * rule re-plans the future, so only an unchanged rule keeps its skipped days.
+ */
+export function previewRule(o: {
+  draft: RuleDraft
+  /** The series as it is now, if the task already repeats. */
+  series?: { rule: RecurrenceRule; skipped: readonly string[] } | null
+  /** The task's day once saved (null: on a later list). */
+  taskDay: string | null
+  /** The day a recurring copy is moving away from in the same save (that day gets skipped). */
+  movedFrom?: string | null
+  today: string
+}): { rule: RecurrenceRule; skipped: readonly string[] } {
+  const { draft, series, taskDay, movedFrom, today } = o
+  if (series && sameDraft(draft, draftOf(series.rule))) {
+    const left = movedFrom && movedFrom !== taskDay ? [movedFrom] : []
+    return { rule: series.rule, skipped: [...series.skipped, ...left] }
+  }
+  const start = seriesStart({ taskDay, current: series?.rule.start, today })
+  return { rule: { ...draftOf(draft), start }, skipped: [] }
 }

@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react"
+import type { RecurrenceRule } from "../../shared/domain.ts"
 import { describe } from "../../shared/recurrence.ts"
 import { shortDate } from "../lib/format.ts"
-import { draftOf, nextOccurrences, PRESETS, type Preset, presetOf, ruleForPreset, type RuleDraft, toggleWeekday } from "../lib/repeat.ts"
+import { nextOccurrences, PRESETS, type Preset, presetOf, ruleForPreset, type RuleDraft, toggleWeekday } from "../lib/repeat.ts"
 
 const WD = ["M", "T", "W", "T", "F", "S", "S"]
 const WD_LONG = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
@@ -14,10 +15,24 @@ const UNITS: Array<[RuleDraft["freq"], string, string]> = [
 
 /**
  * "Repeat: Never / Every day / …" for one task. Controlled: `value` is the draft rule and every
- * change goes to `onChange`; the task panel sends one SetRecurrence when it saves. `start` is the
- * task's day (today for a task on its later list): the series starts there.
+ * change goes to `onChange`; the task panel sends one SetRecurrence when it saves. `day` is the
+ * task's day (today for a task on its later list): a new weekly repeat lands on its weekday.
+ * `preview` is the rule and skipped days the server will store (see previewRule); the summary,
+ * the next dates and the end date's lower bound come from it.
  */
-export function RepeatEditor({ value: draft, start, today, onChange: change }: { value: RuleDraft | null; start: string; today: string; onChange: (next: RuleDraft | null) => void }) {
+export function RepeatEditor({
+  value: draft,
+  day,
+  preview,
+  today,
+  onChange: change,
+}: {
+  value: RuleDraft | null
+  day: string
+  preview: { rule: RecurrenceRule; skipped: readonly string[] } | null
+  today: string
+  onChange: (next: RuleDraft | null) => void
+}) {
   // Custom stays picked while its interval is still 1 (e.g. "every 1 week on Mon, Thu").
   const [custom, setCustom] = useState(presetOf(draft) === "custom")
   const key = JSON.stringify(draft)
@@ -27,8 +42,9 @@ export function RepeatEditor({ value: draft, start, today, onChange: change }: {
   }, [key])
 
   const preset: Preset = custom && draft ? "custom" : presetOf(draft)
-  const rule = draft ? { ...draftOf(draft), start } : null
-  const next = rule ? nextOccurrences(rule, start < today ? today : start, 3) : []
+  const rule = draft ? (preview?.rule ?? null) : null
+  const start = rule?.start ?? day
+  const next = rule ? nextOccurrences(rule, today, 3, preview?.skipped) : []
   const showDays = draft?.freq === "weekly" && preset !== "weekdays"
   const unit = UNITS.find((u) => u[0] === draft?.freq) ?? UNITS[0]
 
@@ -44,7 +60,7 @@ export function RepeatEditor({ value: draft, start, today, onChange: change }: {
             onChange={(e) => {
               const p = e.currentTarget.value as Preset
               setCustom(p === "custom")
-              change(ruleForPreset(p, start, draft))
+              change(ruleForPreset(p, day, draft))
             }}
           >
             {PRESETS.map(([p, l]) => (
@@ -79,7 +95,7 @@ export function RepeatEditor({ value: draft, start, today, onChange: change }: {
                 onChange={(e) => {
                   const freq = e.currentTarget.value as RuleDraft["freq"]
                   const { weekdays: _w, ...rest } = draft
-                  change(freq === "weekly" ? { ...rest, freq, weekdays: draft.weekdays?.length ? draft.weekdays : ruleForPreset("weekly", start, null)!.weekdays } : { ...rest, freq })
+                  change(freq === "weekly" ? { ...rest, freq, weekdays: draft.weekdays?.length ? draft.weekdays : ruleForPreset("weekly", day, null)!.weekdays } : { ...rest, freq })
                 }}
               >
                 {UNITS.map(([f, one, many]) => (
@@ -124,7 +140,7 @@ export function RepeatEditor({ value: draft, start, today, onChange: change }: {
                 role="radio"
                 aria-checked={!!draft.until}
                 className={draft.until ? "on" : undefined}
-                onClick={() => !draft.until && change({ ...draft, until: nextMonthEnd(start) })}
+                onClick={() => !draft.until && change({ ...draft, until: nextMonthEnd(start < today ? today : start) })}
               >
                 On a date
               </button>
