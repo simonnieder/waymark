@@ -11,6 +11,8 @@ import { aimGroups, type AimGroup, h1, niceHours, OTHER_COLOR, openReview, pageR
 import { view } from "../state.ts"
 import { toast } from "../ui.ts"
 import { NO_AIM } from "../words.ts"
+import { AimTag } from "../components/AimTag.tsx"
+import { Glyph } from "../components/Glyph.tsx"
 import { type BindTip, type ColItem, StackCols, Tooltip, useTip } from "./ReviewCharts.tsx"
 import "../review.css"
 
@@ -725,7 +727,7 @@ function Side({ ws, quests, stats: s, today }: { ws: Workspace; quests: QuestMap
         <div className="rv-picks">
           {pickable.map((q) => (
             <button key={q.id} className={`chip${picks.includes(q.id) ? " on" : ""}`} aria-pressed={picks.includes(q.id)} onClick={() => togglePick(q.id)}>
-              <i className="sw" style={{ "--c": q.color } as CSSProperties} />
+              <Glyph quest={q} size={10} />
               {q.title}
             </button>
           ))}
@@ -769,7 +771,7 @@ function TaskList({ tasks, quests, done }: { tasks: readonly Task[]; quests: Que
               )}
             </span>
             <span className="t">{t.title}</span>
-            {q && <i className="sw" data-tip={q.title} style={{ "--c": q.color } as CSSProperties} />}
+            {q && <AimTag quest={q} />}
             <span className="d">{when}</span>
           </div>
         )

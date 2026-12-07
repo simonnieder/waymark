@@ -5,6 +5,7 @@ import { AgentLine } from "../components/AgentLine.tsx"
 import { DayReflection } from "../components/DayReflection.tsx"
 import { useDrop } from "../components/drop.ts"
 import { Glyph } from "../components/Glyph.tsx"
+import { AimTag } from "../components/AimTag.tsx"
 import { NowLine } from "../components/NowLine.tsx"
 import { PhoneTools } from "../components/PhoneTools.tsx"
 import { tapForScreenInfo } from "../components/ScreenInfo.tsx"
@@ -227,12 +228,12 @@ function LaterPicks({ tasks, quests, day, today, addWord }: { tasks: Task[]; que
         const q = quests.get(t.questId ?? "")
         return (
           <div key={t.id} className="lp-row" style={{ "--c": q?.color ?? "var(--ink-3)" } as CSSProperties}>
-            <i className="adot" title={q ? q.title : NO_AIM} />
-            <button className="lp-t linkish" onClick={() => openDetail(t.id)} title="Open details">
+            <button className="lp-t linkish" onClick={() => openDetail(t.id)} data-tip="Open details">
               {t.title}
             </button>
+            <AimTag quest={q} />
             {t.day && <span className="lp-when">{relativeDay(t.day, today)}</span>}
-            <button className="chip lp-add" onClick={() => void moveTask(t.id, day, { toEnd: true, undoToast: true })} title={`Move to ${addWord}`} aria-label={`Move ${t.title} to ${addWord}`}>
+            <button className="chip lp-add" onClick={() => void moveTask(t.id, day, { toEnd: true, undoToast: true })} data-tip={`Move to ${addWord}`} aria-label={`Move ${t.title} to ${addWord}`}>
               {cap(addWord)}
             </button>
           </div>

@@ -362,7 +362,7 @@ function Tray({
             q.id,
             parsed.questId === q.id,
             <>
-              <span className="tdot" style={{ background: q.color }} />
+              <Glyph quest={q} size={10} />
               {q.title}
             </>,
           ),

@@ -3,6 +3,7 @@ import { label, relativeDay, toDay } from "../../shared/dates.ts"
 import type { Quest, Task, Workspace } from "../../shared/domain.ts"
 import { send, undo } from "../api.ts"
 import { Glyph } from "../components/Glyph.tsx"
+import { AimTag } from "../components/AimTag.tsx"
 import { Icon, type IconName } from "../components/Icon.tsx"
 import { quickAdd, toggleDone, toggleTimer } from "../lib/actions.ts"
 import { parseJump, pushRecent, rank, type Rankable } from "../lib/commandSearch.ts"
@@ -402,9 +403,8 @@ function RowBody({ row, today }: { row: Row; today: string }) {
           </button>
           <span className={`cmdk-t${t.done ? " done" : ""}`}>{t.title}</span>
           {row.quest ? (
-            <span className="cmdk-aim" style={{ "--c": row.quest.color } as CSSProperties}>
-              <i />
-              {row.quest.title}
+            <span className="cmdk-aim">
+              <AimTag quest={row.quest} />
             </span>
           ) : null}
           <span className={`cmdk-date${t.day !== null && t.day < today && !t.done ? " late" : ""}`}>{dayChip(t.day, today)}</span>

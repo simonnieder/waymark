@@ -1,4 +1,5 @@
 import { type CSSProperties, useEffect } from "react"
+import { Glyph } from "../components/Glyph.tsx"
 import { minuteLabel } from "../../shared/dates.ts"
 import type { Settings, Workspace } from "../../shared/domain.ts"
 import { send } from "../api.ts"
@@ -73,7 +74,7 @@ export function SettingsSheet({ ws }: { ws: Workspace }) {
               <div className="set-goals">
                 {aims.map((q) => (
                   <div key={q.id} className="set-goal">
-                    <i className="sw" style={{ "--c": q.color } as CSSProperties} />
+                    <Glyph quest={q} size={11} />
                     <span className="nm">{q.title}</span>
                     <HoursInput
                       value={q.weeklyGoalHours ?? null}
