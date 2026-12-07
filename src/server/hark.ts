@@ -7,7 +7,7 @@ import { Planner } from "./planner.ts"
 
 /**
  * Mirrors the running timer as a Hark Live Activity on the phone.
- * Off unless a harkctl config (token) exists; set WAYMARK_HARK=0 to force off.
+ * Opt-in: WAYMARK_HARK=1 (set only by the live service) plus a harkctl config (token).
  * Hark failures are logged and never touch the planner.
  */
 
@@ -20,7 +20,7 @@ interface HarkConfig {
 }
 
 const loadConfig = Effect.tryPromise(async (): Promise<HarkConfig | null> => {
-  if (process.env.WAYMARK_HARK === "0") return null
+  if (process.env.WAYMARK_HARK !== "1") return null
   const path = process.env.HARK_CONFIG || join(process.env.XDG_CONFIG_HOME || join(homedir(), ".config"), "hark", "config.json")
   const raw = JSON.parse(await readFile(path, "utf8"))
   return typeof raw.apiUrl === "string" && typeof raw.token === "string" ? { apiUrl: raw.apiUrl, token: raw.token } : null
