@@ -1,0 +1,64 @@
+/* ⌘K command bar. A calm pane over a dimmed app; full-width sheet from the top on a phone. Loaded by views/CommandBar.tsx. */
+
+.cmdk-wrap { position: fixed; inset: 0; z-index: 45; display: flex; justify-content: center; align-items: flex-start; padding: 12vh 16px 16px;
+  background: color-mix(in oklab, var(--deep) 50%, transparent); animation: cmdk-fade 140ms var(--ease) both; }
+.cmdk { width: min(620px, 100%); max-height: min(560px, 76vh); display: flex; flex-direction: column; background: var(--raised); border-radius: 14px;
+  box-shadow: var(--edge), 0 30px 70px -24px #00000080; overflow: hidden; animation: cmdk-in 180ms var(--ease-out) both; }
+@keyframes cmdk-fade { from { opacity: 0; } }
+@keyframes cmdk-in { from { opacity: 0; transform: translateY(-6px) scale(.99); } }
+
+.cmdk-field { display: flex; align-items: center; gap: 10px; padding: 0 12px 0 16px; height: 52px; border-bottom: 1px solid var(--rule); color: var(--ink-3); flex: none; }
+.cmdk-field input { all: unset; flex: 1; min-width: 0; font: 400 15px/1 var(--sans); letter-spacing: -0.01em; color: var(--ink); }
+.cmdk-field input::placeholder { color: var(--ink-3); }
+.cmdk-close { all: unset; cursor: pointer; font-size: 13px; color: var(--ink-2); padding: 4px; border-radius: 6px; }
+.cmdk-close:focus-visible { outline: 1.5px solid var(--line-lit); }
+.cmdk-close kbd { font-size: 10.5px; }
+
+.cmdk-list { flex: 1; min-height: 0; padding: 6px; }
+.cmdk-sect { font-size: 11.5px; color: var(--ink-3); padding: 10px 10px 5px; }
+.cmdk-sect:first-child { padding-top: 6px; }
+.cmdk-row { display: flex; align-items: center; gap: 10px; min-height: 38px; padding: 0 10px; border-radius: 8px; cursor: pointer; font-size: 13.5px; color: var(--ink-2); }
+.cmdk-row.hi { background: color-mix(in oklab, var(--ink) 6.5%, transparent); color: var(--ink); }
+.cmdk-ic { width: 18px; height: 18px; display: grid; place-items: center; flex: none; color: var(--ink-3); }
+.cmdk-row.hi .cmdk-ic { color: var(--ink-2); }
+.cmdk-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cmdk-t.done { color: var(--ink-3); text-decoration: line-through; text-decoration-color: var(--line-lit); }
+.cmdk-q { color: var(--ink); }
+.cmdk-kind { font-size: 12px; color: var(--ink-3); white-space: nowrap; flex: none; }
+.cmdk-date { font: 400 11.5px/1 var(--mono); color: var(--ink-3); white-space: nowrap; flex: none; min-width: 74px; text-align: right; }
+.cmdk-date.late { color: var(--amber); }
+.cmdk-keys { display: inline-flex; gap: 4px; flex: none; }
+.cmdk-keys kbd { min-width: 9px; text-align: center; }
+.cmdk-aim { display: inline-flex; align-items: center; gap: 6px; height: 20px; padding: 0 8px; border-radius: 999px; font-size: 11.5px; color: var(--ink-2);
+  box-shadow: inset 0 0 0 1px var(--line); white-space: nowrap; max-width: 130px; overflow: hidden; text-overflow: ellipsis; flex: none; }
+.cmdk-aim i { width: 6px; height: 6px; border-radius: 2px; background: var(--c); flex: none; }
+.cmdk-check { all: unset; box-sizing: border-box; width: 16px; height: 16px; margin: 0 1px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--line-lit); flex: none; cursor: pointer; display: grid; place-items: center; }
+.cmdk-check:hover { box-shadow: inset 0 0 0 1.5px var(--ink); }
+.cmdk-check svg { stroke: var(--paper); stroke-width: 2.6; opacity: 0; }
+.cmdk-check.done { background: var(--ink-3); box-shadow: none; }
+.cmdk-check.done svg { opacity: 1; }
+.cmdk-empty { padding: 18px 10px; font-size: 13px; color: var(--ink-3); }
+
+.cmdk-foot { display: flex; align-items: center; gap: 14px; padding: 9px 16px; border-top: 1px solid var(--rule); font-size: 11.5px; color: var(--ink-3); flex: none; }
+.cmdk-foot span { display: inline-flex; align-items: center; gap: 4px; }
+.cmdk-foot kbd { font-size: 10px; padding: 2px 4px; }
+.cmdk-foot .r { margin-left: auto; font-family: var(--mono); font-size: 11px; }
+
+/* Rail: the search button sits under the logo on desktop. */
+.rail .search-btn { margin-bottom: 6px; }
+
+@media (max-width: 700px) {
+  .cmdk-wrap { padding: calc(var(--sa-t, 0px) + 8px) 8px 8px; align-items: stretch; flex-direction: column; justify-content: flex-start; }
+  .cmdk { width: 100%; max-height: calc(100dvh - var(--sa-t, 0px) - 16px - var(--bar, 56px)); border-radius: 16px; }
+  .cmdk-field { height: 54px; }
+  .cmdk-field input { font-size: 16px; }
+  .cmdk-row { min-height: 46px; font-size: 14.5px; }
+  .cmdk-date { min-width: 0; }
+  .cmdk-aim { max-width: 92px; }
+  .cmdk-kind { display: none; }
+  .cmdk-keys { display: none; }
+  .cmdk-foot { display: none; }
+  /* Eight tabs share the bar, so each takes an equal slice. */
+  .rail button { width: auto; flex: 1 1 0; min-width: 0; }
+  .rail .search-btn { margin: 0; order: 99; }
+}

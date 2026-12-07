@@ -1,0 +1,398 @@
+import type { Command, CommandResult } from "../shared/commands.ts"
+import type { Entry, Quest, Task, Workspace } from "../shared/domain.ts"
+import { addDays, startOfWeek, toDay } from "../shared/dates.ts"
+import { liveGoals } from "../shared/review.ts"
+import { createStore, useStore } from "./lib/createStore.ts"
+import { toast } from "./ui.ts"
+import { noteSnapshot, sendFinished, sendStarted } from "./lib/activity.ts"
+
+/**
+ * Client data layer.
+ *
+ * `server` is the newest snapshot we have seen (SSE or GET). Commands that we can
+ * predict are kept in `pending` and replayed on top of the snapshot so toggles and
+ * drags feel instant; each one is dropped once a snapshot at or past the revision
+ * the server answered with arrives. The server snapshot is always the truth.
+ */
+
+export type Conn = "connecting" | "open" | "closed"
+export interface Range {
+  from: string
+  to: string
+}
+
+interface Pending {
+  seq: number
+  cmd: Command
+  rev: number | null
+}
+
+interface DataState {
+  view: Workspace | null
+  conn: Conn
+  loadError: string | null
+}
+
+export const data = createStore<DataState>({ view: null, conn: "connecting", loadError: null })
+
+let server: Workspace | null = null
+let pending: Pending[] = []
+let seq = 0
+
+const defaultRange = (): Range => ({ from: addDays(toDay(), -7), to: addDays(toDay(), 60) })
+let range: Range = defaultRange()
+const isDefaultRange = () => {
+  const d = defaultRange()
+  return range.from === d.from && range.to === d.to
+}
+
+function recompute() {
+  const view = server ? pending.reduce((ws, p) => applyOptimistic(ws, p.cmd), server) : null
+  data.set((s) => ({ ...s, view }))
+}
+
+function accept(ws: Workspace) {
+  if (server && ws.revision < server.revision) return
+  const prev = server
+  server = ws
+  noteSnapshot(prev, ws)
+  pending = pending.filter((p) => p.rev === null || p.rev > ws.revision)
+  recompute()
+}
+
+let fetchSeq = 0
+async function fetchWorkspace(): Promise<void> {
+  const mine = ++fetchSeq
+  try {
+    const res = await fetch(`/api/workspace?from=${range.from}&to=${range.to}`)
+    if (!res.ok) throw new Error(`HTTP ${res.status}`)
+    const ws = (await res.json()) as Workspace
+    if (mine !== fetchSeq && server && ws.revision <= server.revision) return
+    accept(ws)
+    data.set((s) => ({ ...s, loadError: null }))
+  } catch (e) {
+    if (!server) data.set((s) => ({ ...s, loadError: String(e instanceof Error ? e.message : e) }))
+  }
+}
+
+let rangeTimer: number | undefined
+function scheduleFetch(delay = 60) {
+  window.clearTimeout(rangeTimer)
+  rangeTimer = window.setTimeout(fetchWorkspace, delay)
+}
+
+/** Make sure recurring copies are materialized for [from, to]. Widens the loaded window if needed. */
+export function ensureRange(from: string, to: string) {
+  if (from >= range.from && to <= range.to) return
+  range = { from: from < range.from ? addDays(from, -14) : range.from, to: to > range.to ? addDays(to, 30) : range.to }
+  scheduleFetch(0)
+}
+
+// ---- SSE -------------------------------------------------------------------
+
+let es: EventSource | null = null
+let retry = 0
+let watchdog = 0
+/** The server pings every 25 s. A proxy can keep a dead stream "open", so silence means reconnect. */
+function alive() {
+  window.clearTimeout(watchdog)
+  watchdog = window.setTimeout(() => {
+    data.set((s) => ({ ...s, conn: "closed" }))
+    connect()
+  }, 60_000)
+}
+function connect() {
+  es?.close()
+  alive()
+  data.set((s) => ({ ...s, conn: s.conn === "open" ? "closed" : s.conn }))
+  es = new EventSource(`/api/events?from=${range.from}&to=${range.to}`)
+  es.addEventListener("ping", alive)
+  es.addEventListener("open", () => {
+    retry = 0
+    alive()
+    data.set((s) => ({ ...s, conn: "open" }))
+  })
+  es.addEventListener("workspace", (ev) => {
+    retry = 0
+    alive()
+    data.set((s) => (s.conn === "open" ? s : { ...s, conn: "open" }))
+    let ws: Workspace
+    try {
+      ws = JSON.parse((ev as MessageEvent<string>).data) as Workspace
+    } catch {
+      return
+    }
+    // The stream carries the default window. If we widened it, re-read our window instead
+    // so far-off recurring copies don't blink out.
+    if (isDefaultRange()) accept(ws)
+    else if (!server || ws.revision > server.revision || pending.length) scheduleFetch()
+  })
+  es.addEventListener("error", () => {
+    window.clearTimeout(watchdog)
+    es?.close()
+    es = null
+    data.set((s) => ({ ...s, conn: "closed" }))
+    const wait = Math.min(15000, 500 * 2 ** retry++)
+    window.setTimeout(connect, wait)
+  })
+}
+
+let started = false
+export function start() {
+  if (started) return
+  started = true
+  void fetchWorkspace()
+  connect()
+  // Day rollover: keep the default window centered on today.
+  let today = toDay()
+  window.setInterval(() => {
+    if (toDay() !== today) {
+      today = toDay()
+      const d = defaultRange()
+      range = { from: d.from < range.from ? d.from : range.from, to: d.to > range.to ? d.to : range.to }
+      scheduleFetch(0)
+    }
+  }, 60000)
+}
+
+// ---- Commands --------------------------------------------------------------
+
+export async function send(cmd: Command): Promise<CommandResult> {
+  const p: Pending | null = isOptimistic(cmd) ? { seq: ++seq, cmd, rev: null } : null
+  if (p) {
+    pending.push(p)
+    recompute()
+  }
+  let result: CommandResult
+  sendStarted()
+  try {
+    const res = await fetch("/api/commands", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(cmd),
+    })
+    result = (await res.json()) as CommandResult
+  } catch (e) {
+    result = { ok: false, error: { _tag: "NetworkError", message: "Couldn't reach the server" } }
+  }
+  sendFinished(cmd, result)
+  if (result.ok) {
+    if (p) p.rev = result.revision
+    if (!server || server.revision < result.revision) {
+      // SSE normally delivers the new snapshot; fall back to a fetch if it doesn't.
+      window.setTimeout(() => {
+        if (!server || server.revision < result.revision!) void fetchWorkspace()
+      }, data.get().conn === "open" ? 1200 : 0)
+    }
+    if (p && server && server.revision >= result.revision) {
+      pending = pending.filter((x) => x !== p)
+      recompute()
+    }
+  } else {
+    if (p) {
+      pending = pending.filter((x) => x !== p)
+      recompute()
+    }
+    toast(result.error.message || "Something went wrong", { tone: "error" })
+  }
+  return result
+}
+
+export const undo = () => send({ _tag: "Undo" })
+
+// ---- Hooks -----------------------------------------------------------------
+
+export const useWorkspace = () => useStore(data, (s) => s.view)
+export const useConn = () => useStore(data, (s) => s.conn)
+export const useLoadError = () => useStore(data, (s) => s.loadError)
+
+// ---- Optimistic application ------------------------------------------------
+
+const OPTIMISTIC = new Set<Command["_tag"]>([
+  "AddTask",
+  "UpdateTask",
+  "SetTaskDone",
+  "MoveTask",
+  "DeleteTask",
+  "UpdateQuest",
+  "ReorderQuests",
+  "StartTimer",
+  "StopTimer",
+  "LogTime",
+  "UpdateEntry",
+  "DeleteEntry",
+  "SetReflection",
+  "SetWeekReview",
+  "UpdateSettings",
+])
+
+function isOptimistic(cmd: Command) {
+  if (cmd._tag === "DeleteTask" && cmd.scope && cmd.scope !== "this") return false
+  return OPTIMISTIC.has(cmd._tag)
+}
+
+const sortedDay = (tasks: readonly Task[], day: string | null, except?: string) =>
+  tasks.filter((t) => t.day === day && t.id !== except).sort((a, b) => a.order - b.order)
+
+function orderBefore(tasks: readonly Task[], day: string | null, beforeId: string | null | undefined, except: string, top = false) {
+  const list = sortedDay(tasks, day, except)
+  if (!list.length) return 0
+  if (beforeId) {
+    const i = list.findIndex((t) => t.id === beforeId)
+    if (i >= 0) return i === 0 ? list[0].order - 1 : (list[i - 1].order + list[i].order) / 2
+  }
+  return top ? list[0].order - 1 : list[list.length - 1].order + 1
+}
+
+function patchTask(ws: Workspace, id: string, f: (t: Task) => Task): Workspace {
+  return { ...ws, tasks: ws.tasks.map((t) => (t.id === id ? f(t) : t)) }
+}
+
+function applyOptimistic(ws: Workspace, cmd: Command): Workspace {
+  switch (cmd._tag) {
+    case "AddTask": {
+      const day = cmd.day ?? null
+      const task: Task = {
+        id: `pending-${seq}-${cmd.title}`,
+        title: cmd.title,
+        notes: cmd.notes ?? "",
+        questId: cmd.questId ?? null,
+        day,
+        startMinute: cmd.startMinute ?? null,
+        durationMinutes: cmd.durationMinutes ?? null,
+        done: false,
+        doneAt: null,
+        order: orderBefore(ws.tasks, day, cmd.beforeId, "", ws.settings.newTaskPosition === "top"),
+        createdAt: Date.now(),
+        seriesId: null,
+      }
+      return { ...ws, tasks: [...ws.tasks, task] }
+    }
+    case "UpdateTask":
+      return patchTask(ws, cmd.id, (t) => {
+        const n: { -readonly [K in keyof Task]: Task[K] } = { ...t }
+        if (cmd.title !== undefined) n.title = cmd.title
+        if (cmd.notes !== undefined) n.notes = cmd.notes
+        if (cmd.questId !== undefined) n.questId = cmd.questId
+        if (cmd.day !== undefined && cmd.day !== t.day) {
+          n.day = cmd.day
+          n.order = orderBefore(ws.tasks, cmd.day, null, t.id)
+        }
+        if (cmd.startMinute !== undefined) n.startMinute = cmd.startMinute
+        if (cmd.durationMinutes !== undefined) n.durationMinutes = cmd.durationMinutes
+        return n
+      })
+    case "SetTaskDone":
+      return patchTask(ws, cmd.id, (t) => ({ ...t, done: cmd.done, doneAt: cmd.done ? Date.now() : null }))
+    case "MoveTask":
+      return patchTask(ws, cmd.id, (t) => ({
+        ...t,
+        day: cmd.day,
+        order: orderBefore(ws.tasks, cmd.day, cmd.beforeId, t.id),
+      }))
+    case "DeleteTask":
+      return {
+        ...ws,
+        tasks: ws.tasks.filter((t) => t.id !== cmd.id),
+        timer: ws.timer?.taskId === cmd.id ? null : ws.timer,
+      }
+    case "UpdateQuest":
+      return {
+        ...ws,
+        quests: ws.quests.map((q): Quest => {
+          if (q.id !== cmd.id) return q
+          return {
+            ...q,
+            title: cmd.title ?? q.title,
+            description: cmd.description ?? q.description,
+            color: cmd.color ?? q.color,
+            icon: cmd.icon ?? q.icon,
+            status: cmd.status ?? q.status,
+            completedAt: cmd.status === "completed" ? Date.now() : cmd.status === "active" ? null : q.completedAt,
+            weeklyGoalHours: cmd.weeklyGoalHours === undefined ? q.weeklyGoalHours : cmd.weeklyGoalHours || null,
+          }
+        }),
+      }
+    case "ReorderQuests":
+      return {
+        ...ws,
+        quests: ws.quests.map((q) => {
+          const i = cmd.ids.indexOf(q.id)
+          return i >= 0 ? { ...q, order: i } : q
+        }),
+      }
+    case "StartTimer": {
+      const stopped = ws.timer ? stopEntry(ws) : null
+      return {
+        ...ws,
+        entries: stopped ? [...ws.entries, stopped] : ws.entries,
+        timer: { taskId: cmd.taskId, start: Date.now() },
+      }
+    }
+    case "StopTimer": {
+      const stopped = ws.timer ? stopEntry(ws) : null
+      return { ...ws, entries: stopped ? [...ws.entries, stopped] : ws.entries, timer: null }
+    }
+    case "UpdateEntry":
+      return {
+        ...ws,
+        entries: ws.entries.map((e): Entry => {
+          if (e.id !== cmd.id) return e
+          return {
+            ...e,
+            taskId: cmd.taskId !== undefined ? cmd.taskId : e.taskId,
+            questId: cmd.questId !== undefined ? cmd.questId : e.questId,
+            title: cmd.title ?? e.title,
+            start: cmd.start ?? e.start,
+            end: cmd.end ?? e.end,
+          }
+        }),
+      }
+    case "DeleteEntry":
+      return { ...ws, entries: ws.entries.filter((e) => e.id !== cmd.id) }
+    case "LogTime": {
+      const task = cmd.taskId ? ws.tasks.find((t) => t.id === cmd.taskId) : undefined
+      const entry: Entry = {
+        id: `pending-entry-log-${cmd.start}-${cmd.end}`,
+        taskId: task?.id ?? null,
+        questId: cmd.questId !== undefined ? cmd.questId : (task?.questId ?? null),
+        title: cmd.title?.trim() || task?.title || "Time block",
+        start: cmd.start,
+        end: cmd.end,
+      }
+      return { ...ws, entries: [...ws.entries, entry] }
+    }
+    case "SetReflection":
+      return { ...ws, reflections: { ...ws.reflections, [cmd.day]: cmd.text } }
+    case "SetWeekReview": {
+      const week = startOfWeek(cmd.weekStart)
+      const prev = week === startOfWeek(toDay()) ? undefined : ws.reviews?.[week]
+      const reviews = { ...ws.reviews }
+      if (!cmd.text.trim() && !cmd.focusAimIds.length) delete reviews[week]
+      else reviews[week] = { text: cmd.text, focusAimIds: cmd.focusAimIds, updatedAt: Date.now(), target: prev?.target ?? ws.settings.weeklyTargetHours, goals: prev?.goals ?? liveGoals(ws.quests) }
+      return { ...ws, reviews }
+    }
+    case "UpdateSettings": {
+      const patch = Object.fromEntries(Object.entries(cmd.patch).filter(([, v]) => v !== undefined))
+      return { ...ws, settings: { ...ws.settings, ...patch } }
+    }
+    default:
+      return ws
+  }
+}
+
+function stopEntry(ws: Workspace): Entry | null {
+  const timer = ws.timer
+  if (!timer) return null
+  const task = ws.tasks.find((t) => t.id === timer.taskId)
+  return {
+    id: `pending-entry-${timer.start}`,
+    taskId: timer.taskId,
+    questId: task?.questId ?? null,
+    title: task?.title ?? "",
+    start: timer.start,
+    end: Date.now(),
+  }
+}
+
+export const isPendingId = (id: string) => id.startsWith("pending-")

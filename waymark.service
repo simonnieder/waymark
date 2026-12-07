@@ -1,0 +1,17 @@
+[Unit]
+Description=Waymark goal-driven planner (web UI, API and MCP)
+After=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/home/simon/personal-tools/apps/waymark
+ExecStart=/home/simon/.nix-profile/bin/node --import tsx src/server/main.ts
+Environment=NODE_ENV=production
+Environment=WAYMARK_HOST=127.0.0.1
+Environment=WAYMARK_PORT=5180
+Restart=on-failure
+RestartSec=3
+UMask=0077
+
+[Install]
+WantedBy=default.target

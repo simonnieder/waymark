@@ -1,0 +1,217 @@
+import assert from "node:assert/strict"
+import { test } from "node:test"
+import { Effect } from "effect"
+import { TestClock } from "effect/testing"
+import { addDays } from "../src/shared/dates.ts"
+import type { Task } from "../src/shared/domain.ts"
+import { Planner } from "../src/server/planner.ts"
+import { MIN, T0, TODAY, exec, withPlanner, ws } from "./helpers.ts"
+
+const titlesOn = (tasks: ReadonlyArray<Task>, day: string | null) =>
+  tasks.filter((t) => t.day === day).sort((a, b) => a.order - b.order).map((t) => t.title)
+
+const addTask = (title: string, extra: Record<string, unknown> = {}) =>
+  Effect.map(exec({ _tag: "AddTask", title, day: TODAY, ...extra }), (r) => r.createdId!)
+
+test("ordering: bottom by default, beforeId, top setting, MoveTask", () =>
+  withPlanner(
+    Effect.gen(function* () {
+      const a = yield* addTask("A")
+      const c = yield* addTask("C")
+      yield* addTask("B", { beforeId: c })
+      yield* addTask("Z", { beforeId: a })
+      assert.deepEqual(titlesOn((yield* ws).tasks, TODAY), ["Z", "A", "B", "C"])
+
+      yield* exec({ _tag: "UpdateSettings", patch: { newTaskPosition: "top" } })
+      yield* addTask("Top")
+      assert.deepEqual(titlesOn((yield* ws).tasks, TODAY), ["Top", "Z", "A", "B", "C"])
+
+      yield* exec({ _tag: "MoveTask", id: c, day: TODAY, beforeId: a })
+      assert.deepEqual(titlesOn((yield* ws).tasks, TODAY), ["Top", "Z", "C", "A", "B"])
+
+      yield* exec({ _tag: "MoveTask", id: a, day: null })
+      const w = yield* ws
+      assert.deepEqual(titlesOn(w.tasks, null), ["A"])
+      assert.deepEqual(titlesOn(w.tasks, TODAY), ["Top", "Z", "C", "B"])
+
+      // Repeated inserts at the same spot keep a strict order (renormalizes when gaps get tiny).
+      for (let i = 0; i < 60; i++) yield* addTask(`n${i}`, { beforeId: c })
+      const orders = (yield* ws).tasks.filter((t) => t.day === TODAY).map((t) => t.order)
+      assert.equal(new Set(orders).size, orders.length)
+
+      const err = yield* Effect.flip(exec({ _tag: "MoveTask", id: c, day: addDays(TODAY, 1), beforeId: a }))
+      assert.equal(err._tag, "InvalidCommand", "beforeId must be in the target day's list")
+    }),
+  ))
+
+test("timer: start/stop logs entries with the task's quest; short runs dropped; completing stops it", () =>
+  withPlanner(
+    Effect.gen(function* () {
+      const quest = (yield* exec({ _tag: "AddQuest", title: "Q" })).createdId!
+      const a = yield* addTask("A", { questId: quest })
+      const b = yield* addTask("B")
+
+      yield* exec({ _tag: "StartTimer", taskId: a })
+      yield* TestClock.adjust("25 minutes")
+      yield* exec({ _tag: "StartTimer", taskId: b }) // switches: logs A
+      let w = yield* ws
+      assert.equal(w.timer?.taskId, b)
+      assert.equal(w.entries.length, 1)
+      assert.deepEqual(
+        { taskId: w.entries[0].taskId, questId: w.entries[0].questId, ms: w.entries[0].end - w.entries[0].start },
+        { taskId: a, questId: quest, ms: 25 * MIN },
+      )
+
+      yield* TestClock.adjust("10 seconds")
+      const stopped = yield* exec({ _tag: "StopTimer" })
+      w = yield* ws
+      assert.equal(stopped.createdId, undefined, "under 30s is not logged")
+      assert.equal(w.entries.length, 1)
+      assert.equal(w.timer, null)
+      assert.equal((yield* Effect.flip(exec({ _tag: "StopTimer" })))._tag, "NoTimerRunning")
+
+      yield* exec({ _tag: "StartTimer", taskId: a })
+      yield* TestClock.adjust("5 minutes")
+      yield* exec({ _tag: "SetTaskDone", id: a, done: true })
+      w = yield* ws
+      assert.equal(w.timer, null)
+      assert.equal(w.entries.length, 2)
+      assert.ok(w.tasks.find((t) => t.id === a)!.done)
+    }),
+  ))
+
+test("LogTime / UpdateEntry reject bad ranges", () =>
+  withPlanner(
+    Effect.gen(function* () {
+      const a = yield* addTask("A")
+      const ok = yield* exec({ _tag: "LogTime", taskId: a, start: T0 - 60 * MIN, end: T0 - 30 * MIN })
+      assert.ok(ok.createdId)
+      assert.equal((yield* Effect.flip(exec({ _tag: "LogTime", start: T0 - MIN, end: T0 - MIN })))._tag, "InvalidTime")
+      assert.equal((yield* Effect.flip(exec({ _tag: "LogTime", start: T0 - MIN, end: T0 + MIN })))._tag, "InvalidTime")
+      assert.equal((yield* Effect.flip(exec({ _tag: "UpdateEntry", id: ok.createdId, end: T0 - 90 * MIN })))._tag, "InvalidTime")
+      assert.equal((yield* ws).entries[0].title, "A")
+    }),
+  ))
+
+test("recurrence: materialized copies and delete scopes", () =>
+  withPlanner(
+    Effect.gen(function* () {
+      const t = yield* addTask("Plan tomorrow")
+      const seriesId = (yield* exec({ _tag: "SetRecurrence", taskId: t, rule: { freq: "daily", interval: 1 } })).createdId!
+      let w = yield* ws
+      const copies = () => w.tasks.filter((x) => x.seriesId === seriesId).map((x) => x.day!).sort()
+      assert.equal(copies()[0], TODAY, "rule.start defaults to the task's day")
+      assert.equal(copies().length, 61, "today … today+60")
+      assert.equal(new Set(copies()).size, copies().length, "one copy per day")
+
+      // Reads with a range materialize further out.
+      yield* Planner.use((p) => p.materialize(addDays(TODAY, 60), addDays(TODAY, 70)))
+      w = yield* ws
+      assert.equal(copies().length, 71)
+
+      const day = (n: number) => w.tasks.find((x) => x.seriesId === seriesId && x.day === addDays(TODAY, n))!
+      // this: skip one day, never re-created
+      yield* exec({ _tag: "DeleteTask", id: day(2).id, scope: "this" })
+      yield* Planner.use((p) => p.materialize(TODAY, addDays(TODAY, 10)))
+      w = yield* ws
+      assert.equal(day(2), undefined)
+      assert.deepEqual(w.series[0].skipped, [addDays(TODAY, 2)])
+
+      // future: series ends the day before, undone copies from that day go; done ones stay.
+      yield* exec({ _tag: "SetTaskDone", id: day(6).id, done: true })
+      yield* exec({ _tag: "DeleteTask", id: day(5).id, scope: "future" })
+      w = yield* ws
+      assert.equal(w.series[0].rule.until, addDays(TODAY, 4))
+      assert.deepEqual(copies(), [0, 1, 3, 4, 6].map((n) => addDays(TODAY, n)))
+
+      // all: series removed, undone copies removed, done copy kept and unlinked.
+      yield* exec({ _tag: "DeleteTask", id: day(1).id, scope: "all" })
+      w = yield* ws
+      assert.equal(w.series.length, 0)
+      assert.deepEqual(w.tasks.map((x) => [x.day, x.done, x.seriesId]), [[addDays(TODAY, 6), true, null]])
+    }),
+  ))
+
+test("recurrence: applyToSeries, rule change rematerializes, moved copies stay moved", () =>
+  withPlanner(
+    Effect.gen(function* () {
+      const t = yield* addTask("Run")
+      const sid = (yield* exec({ _tag: "SetRecurrence", taskId: t, rule: { freq: "weekly", interval: 1, weekdays: [0, 2, 4] } })).createdId!
+      let w = yield* ws
+      const copies = () => w.tasks.filter((x) => x.seriesId === sid)
+      const friday = copies().find((x) => x.day === "2026-12-04")!
+      yield* exec({ _tag: "UpdateTask", id: friday.id, title: "Long run", applyToSeries: true })
+      w = yield* ws
+      assert.equal(w.series[0].title, "Long run")
+      assert.ok(copies().filter((x) => x.day! >= "2026-12-04").every((x) => x.title === "Long run"))
+      assert.equal(copies().find((x) => x.id === t)!.title, "Run", "earlier copies untouched")
+
+      yield* exec({ _tag: "MoveTask", id: friday.id, day: "2026-12-05" })
+      w = yield* ws
+      assert.equal(copies().filter((x) => x.day === "2026-12-04").length, 0, "moved copy not re-created")
+
+      yield* exec({ _tag: "SetRecurrence", taskId: t, rule: { freq: "weekly", interval: 1, weekdays: [1] } })
+      w = yield* ws
+      const futureDays = copies().filter((x) => x.id !== t).map((x) => x.day!)
+      assert.ok(futureDays.every((d) => new Date(`${d}T12:00`).getDay() === 2), `only Tuesdays: ${futureDays.slice(0, 4)}`)
+    }),
+  ))
+
+test("deleting a task detaches its entries; deleting a quest moves its work", () =>
+  withPlanner(
+    Effect.gen(function* () {
+      const q1 = (yield* exec({ _tag: "AddQuest", title: "Old" })).createdId!
+      const q2 = (yield* exec({ _tag: "AddQuest", title: "New" })).createdId!
+      const a = yield* addTask("Write", { questId: q1 })
+      yield* exec({ _tag: "LogTime", taskId: a, start: T0 - 60 * MIN, end: T0 })
+      yield* exec({ _tag: "DeleteQuest", id: q1, moveTo: q2 })
+      let w = yield* ws
+      assert.deepEqual([w.tasks[0].questId, w.entries[0].questId, w.quests.map((q) => q.id)], [q2, q2, [q2]])
+
+      yield* exec({ _tag: "DeleteTask", id: a })
+      w = yield* ws
+      assert.equal(w.tasks.length, 0)
+      assert.deepEqual([w.entries[0].taskId, w.entries[0].title], [null, "Write"])
+    }),
+  ))
+
+test("undo restores the previous snapshot and bumps the revision", () =>
+  withPlanner(
+    Effect.gen(function* () {
+      assert.equal((yield* Effect.flip(exec({ _tag: "Undo" })))._tag, "NothingToUndo")
+      const a = yield* addTask("A")
+      yield* exec({ _tag: "UpdateTask", id: a, title: "Renamed" })
+      yield* exec({ _tag: "DeleteTask", id: a })
+      const before = (yield* ws).revision
+      const r = yield* exec({ _tag: "Undo" })
+      assert.equal(r.revision, before + 1)
+      assert.equal((yield* ws).tasks[0].title, "Renamed")
+      yield* exec({ _tag: "Undo" })
+      assert.equal((yield* ws).tasks[0].title, "A")
+      yield* exec({ _tag: "Undo" })
+      assert.equal((yield* ws).tasks.length, 0)
+    }),
+  ))
+
+test("decode and validation errors are typed and leave state unchanged", () =>
+  withPlanner(
+    Effect.gen(function* () {
+      const cases: Array<[unknown, string]> = [
+        [{}, "DecodeError"],
+        [{ _tag: "Nope" }, "DecodeError"],
+        [{ _tag: "AddTask" }, "DecodeError"],
+        [{ _tag: "AddTask", title: "x", day: "tomorrow" }, "DecodeError"],
+        [{ _tag: "AddTask", title: "  " }, "InvalidCommand"],
+        [{ _tag: "AddTask", title: "x", questId: "missing" }, "QuestNotFound"],
+        [{ _tag: "SetTaskDone", id: "missing", done: true }, "TaskNotFound"],
+        [{ _tag: "UpdateSettings", patch: { dayStartHour: 30 } }, "InvalidCommand"],
+      ]
+      for (const [input, tag] of cases) {
+        const err = yield* Effect.flip(exec(input))
+        assert.equal(err._tag, tag, JSON.stringify(input))
+      }
+      const w = yield* ws
+      assert.equal(w.revision, 0)
+      assert.equal(w.tasks.length, 0)
+    }),
+  ))

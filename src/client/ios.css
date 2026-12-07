@@ -1,0 +1,46 @@
+/* Phone and iPhone home-screen app. Loaded after every other sheet; ios.ts sets the classes and variables. */
+
+/* Safe-area insets, read once here; `?safe=59,34` overrides them for testing (ios.ts). */
+.app { --sa-t: var(--dbg-sat, env(safe-area-inset-top, 0px)); --sa-b: var(--dbg-sab, env(safe-area-inset-bottom, 0px)); }
+
+/* Touch: no grey flash on tap, no double-tap zoom delay (pinch zoom still works). */
+html { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+
+/* iPhone home-screen app (html.ios-pwa): standalone iOS makes the initial containing block shorter than
+   the screen, so `position: fixed; inset: 0` stopped ~70pt above the bottom edge. Size the shell from the
+   screen instead and make it the containing block for every fixed overlay inside it (drawers, sheets,
+   toasts, popovers), so `bottom: 0` there means the real bottom too. */
+html.ios-pwa, html.ios-pwa body { height: 100%; overflow: hidden; }
+html.ios-pwa .app { bottom: auto; height: var(--app-h, 100%); contain: layout; }
+/* Keyboard up: follow the visible area instead of letting iOS pan the whole app off the top. */
+html.ios-pwa.kb .app { height: var(--vv-h); transform: translateY(var(--vv-top)); --bar: 0px; }
+html.ios-pwa.kb .rail { display: none; }
+/* Quick-add suggestions open upwards while the keyboard covers the space below. */
+html.ios-pwa.kb .qsug { top: auto; bottom: calc(100% + 4px); }
+
+@media (max-width: 700px) {
+  html, body { overflow: hidden; }
+
+  /* Top inset once, plus a little air under the status bar. The tab bar carries the bottom inset. */
+  .app { padding-top: calc(var(--sa-t) + 4px); }
+
+  /* Ribbon: legible weekday letters, room for letter, date, hours and bar without clipping. */
+  .ribbon { height: 72px; }
+  .dcol { padding: 7px 3px 6px; margin: 3px 0; }
+  .dcol .dn { font-size: 11px; line-height: 1.2; color: var(--ink-2); }
+  .dcol.sel .dn, .dcol.today .dn { color: var(--ink); }
+  .dcol .dl { gap: 2px; } /* room for today's underline above the count */
+  .dcol .dnum { line-height: 1.15; }
+  .wknav { width: 24px; }
+
+  /* Chrome you tap or drag, not text you copy. */
+  .rail, .ribbon, .cal-head, .cb, .row, .chip, .fchip, .wcol, .drawer .dh {
+    -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  .row input, .row textarea, .row [contenteditable] { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
+
+  /* Scroll inside panes only, with momentum, never chaining into the page. */
+  .scroll, .sheet, .wgrid, .wcol .wl, .cmdk, .tdetail { overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+
+  /* Keyboard up: the tab bar is gone, so toasts and overlays sit on the keyboard's edge. */
+  html.kb .main { padding-bottom: 4px; }
+}
