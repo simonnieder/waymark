@@ -1,10 +1,7 @@
-import { useEffect, useRef, useState } from "react"
-import type { Task, Workspace } from "../../shared/domain.ts"
+import { useEffect, useState } from "react"
 import { describe } from "../../shared/recurrence.ts"
-import { send, undo } from "../api.ts"
 import { shortDate } from "../lib/format.ts"
-import { draftOf, nextOccurrences, PRESETS, type Preset, presetOf, ruleForPreset, type RuleDraft, sameDraft, toggleWeekday } from "../lib/repeat.ts"
-import { toast } from "../ui.ts"
+import { draftOf, nextOccurrences, PRESETS, type Preset, presetOf, ruleForPreset, type RuleDraft, toggleWeekday } from "../lib/repeat.ts"
 
 const WD = ["M", "T", "W", "T", "F", "S", "S"]
 const WD_LONG = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
@@ -16,38 +13,18 @@ const UNITS: Array<[RuleDraft["freq"], string, string]> = [
 ]
 
 /**
- * "Repeat: Never / Every day / …" for one task. Each change is one SetRecurrence; the
- * server starts the series on the task's day (today for a task on its later list).
+ * "Repeat: Never / Every day / …" for one task. Controlled: `value` is the draft rule and every
+ * change goes to `onChange`; the task panel sends one SetRecurrence when it saves. `start` is the
+ * task's day (today for a task on its later list): the series starts there.
  */
-export function RepeatEditor({ ws, task, today }: { ws: Workspace; task: Task; today: string }) {
-  const series = task.seriesId ? ws.series.find((s) => s.id === task.seriesId) : undefined
-  const saved: RuleDraft | null = series ? draftOf(series.rule) : null
-  const [draft, setDraft] = useState<RuleDraft | null>(saved)
+export function RepeatEditor({ value: draft, start, today, onChange: change }: { value: RuleDraft | null; start: string; today: string; onChange: (next: RuleDraft | null) => void }) {
   // Custom stays picked while its interval is still 1 (e.g. "every 1 week on Mon, Thu").
-  const [custom, setCustom] = useState(presetOf(saved) === "custom")
-  const timer = useRef(0)
-  const savedKey = JSON.stringify(saved)
+  const [custom, setCustom] = useState(presetOf(draft) === "custom")
+  const key = JSON.stringify(draft)
   useEffect(() => {
-    window.clearTimeout(timer.current)
-    setDraft(saved)
-    if (!saved) setCustom(false)
-    else if (presetOf(saved) === "custom") setCustom(true)
-  }, [savedKey, task.id])
-  useEffect(() => () => window.clearTimeout(timer.current), [])
-
-  const start = task.day ?? today
-  const commit = async (next: RuleDraft | null) => {
-    window.clearTimeout(timer.current)
-    if (sameDraft(next, saved)) return
-    const r = await send({ _tag: "SetRecurrence", taskId: task.id, rule: next ? { ...draftOf(next) } : null })
-    if (r.ok && !next) toast("Stopped repeating. Later copies are gone.", { action: { label: "Undo", run: () => void undo() } })
-  }
-  const change = (next: RuleDraft | null, now = false) => {
-    setDraft(next)
-    window.clearTimeout(timer.current)
-    if (now) void commit(next)
-    else timer.current = window.setTimeout(() => void commit(next), 600)
-  }
+    if (!draft) setCustom(false)
+    else if (presetOf(draft) === "custom") setCustom(true)
+  }, [key])
 
   const preset: Preset = custom && draft ? "custom" : presetOf(draft)
   const rule = draft ? { ...draftOf(draft), start } : null
@@ -67,7 +44,7 @@ export function RepeatEditor({ ws, task, today }: { ws: Workspace; task: Task; t
             onChange={(e) => {
               const p = e.currentTarget.value as Preset
               setCustom(p === "custom")
-              change(ruleForPreset(p, start, draft), true)
+              change(ruleForPreset(p, start, draft))
             }}
           >
             {PRESETS.map(([p, l]) => (
@@ -102,7 +79,7 @@ export function RepeatEditor({ ws, task, today }: { ws: Workspace; task: Task; t
                 onChange={(e) => {
                   const freq = e.currentTarget.value as RuleDraft["freq"]
                   const { weekdays: _w, ...rest } = draft
-                  change(freq === "weekly" ? { ...rest, freq, weekdays: draft.weekdays?.length ? draft.weekdays : ruleForPreset("weekly", start, null)!.weekdays } : { ...rest, freq }, true)
+                  change(freq === "weekly" ? { ...rest, freq, weekdays: draft.weekdays?.length ? draft.weekdays : ruleForPreset("weekly", start, null)!.weekdays } : { ...rest, freq })
                 }}
               >
                 {UNITS.map(([f, one, many]) => (
@@ -139,7 +116,7 @@ export function RepeatEditor({ ws, task, today }: { ws: Workspace; task: Task; t
           <div className="rep-line">
             <span className="rep-w">Ends</span>
             <span className="seg td-seg" role="radiogroup" aria-label="Ends">
-              <button type="button" role="radio" aria-checked={!draft.until} className={!draft.until ? "on" : undefined} onClick={() => change({ ...draft, until: null }, true)}>
+              <button type="button" role="radio" aria-checked={!draft.until} className={!draft.until ? "on" : undefined} onClick={() => change({ ...draft, until: null })}>
                 Never
               </button>
               <button
@@ -147,7 +124,7 @@ export function RepeatEditor({ ws, task, today }: { ws: Workspace; task: Task; t
                 role="radio"
                 aria-checked={!!draft.until}
                 className={draft.until ? "on" : undefined}
-                onClick={() => !draft.until && change({ ...draft, until: nextMonthEnd(start) }, true)}
+                onClick={() => !draft.until && change({ ...draft, until: nextMonthEnd(start) })}
               >
                 On a date
               </button>

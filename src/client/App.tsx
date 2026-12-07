@@ -274,10 +274,10 @@ function useKeyboard() {
         const id = s.move.taskId
         if (/^[1-4]$/.test(k)) {
           patchView({ move: null })
-          void moveTask(id, moveDays(today)[Number(k) - 1])
+          void moveTask(id, moveDays(today)[Number(k) - 1], { undoToast: true })
         } else if (k === "l" || k === "L") {
           patchView({ move: null })
-          void moveTask(id, null)
+          void moveTask(id, null, { undoToast: true })
         }
         return
       }
@@ -341,7 +341,7 @@ function useKeyboard() {
         case " ": {
           ev.preventDefault()
           const t = s.overlay === "focus" ? focusTask(ws, today) : sel
-          if (t) void toggleDone(t.id)
+          if (t) void toggleDone(t.id, { undoToast: true })
           break
         }
         case "s": {
@@ -349,7 +349,7 @@ function useKeyboard() {
           const running = ws.timer ? ws.tasks.find((x) => x.id === ws.timer!.taskId) : undefined
           const t =
             s.overlay === "focus" ? focusTask(ws, today) : (sel && !sel.done ? sel : (running ?? upNext(ws, today, today, s.aimFilter)[0] ?? upNext(ws, today, today)[0]))
-          if (t && !t.done) void toggleTimer(t.id)
+          if (t && !t.done) void toggleTimer(t.id, { undoToast: true })
           break
         }
         case "[":

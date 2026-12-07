@@ -14,9 +14,9 @@ function accepts(t: DropTarget) {
 }
 
 function perform(id: string, t: DropTarget) {
-  if ("day" in t) return moveTask(id, t.day)
-  if ("later" in t) return moveTask(id, null, { questId: t.later })
-  return moveTask(id, t.before.day, { beforeId: t.before.id })
+  if ("day" in t) return moveTask(id, t.day, { undoToast: true })
+  if ("later" in t) return moveTask(id, null, { questId: t.later, undoToast: true })
+  return moveTask(id, t.before.day, { beforeId: t.before.id, undoToast: true })
 }
 
 /** Props for an element that accepts dropped tasks, plus whether one is hovering it. */

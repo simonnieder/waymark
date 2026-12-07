@@ -108,7 +108,7 @@ function Form({ ws }: { ws: Workspace }) {
     if (!taskId && title !== entry.title) patch.title = title
     if (start !== entry.start) patch.start = start
     if (end !== entry.end) patch.end = end
-    if (Object.keys(patch).length) void updateEntry(entry.id, patch, "Saved the block")
+    if (Object.keys(patch).length) void updateEntry(entry.id, patch)
   }
 
   if (pop.mode === "edit" && !entry) return null

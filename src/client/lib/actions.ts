@@ -17,21 +17,31 @@ const lower = (s: string) => (/^(Today|Tomorrow|Yesterday)$/.test(s) ? s.toLower
 
 const undoAction = { label: "Undo", run: () => void undo() }
 
-export async function toggleDone(id: string) {
+/**
+ * Undo toasts are only for quick, easy-to-misfire gestures (keyboard shortcuts, swipe, drag and
+ * drop) and for deletes. Explicit edits (the task panel, inline rename, forms) stay quiet: the
+ * user saw what they did, and Z undoes either way. Callers opt in with `undoToast`.
+ */
+export interface Feedback {
+  undoToast?: boolean
+}
+
+export async function toggleDone(id: string, opts: Feedback = {}) {
   const t = find(id)
   if (!t) return
   if (!t.done && t.day === null) await send({ _tag: "MoveTask", id, day: toDay() })
-  await send({ _tag: "SetTaskDone", id, done: !t.done })
+  const r = await send({ _tag: "SetTaskDone", id, done: !t.done })
+  if (r.ok && opts.undoToast) toast(`${t.done ? "Reopened" : "Completed"} ${quote(t)}`, { action: undoAction })
 }
 
-export async function toggleTimer(id: string) {
+export async function toggleTimer(id: string, opts: Feedback = {}) {
   const w = ws()
   const t = find(id)
   if (!w || !t) return
   if (w.timer?.taskId === id) {
     const elapsed = Date.now() - w.timer.start
     const r = await send({ _tag: "StopTimer" })
-    if (r.ok) {
+    if (r.ok && opts.undoToast) {
       if (elapsed >= 30_000) toast(`Logged ${formatDuration(elapsed)} on ${quote(t)}`, { action: undoAction })
     }
     return
@@ -45,7 +55,7 @@ export async function toggleTimer(id: string) {
 export const stopTimer = () => send({ _tag: "StopTimer" })
 
 /** Move a task to a day (never the past) or to its later list (day null). */
-export async function moveTask(id: string, day: string | null, opts: { questId?: string | null; beforeId?: string | null; quiet?: boolean } = {}) {
+export async function moveTask(id: string, day: string | null, opts: { questId?: string | null; beforeId?: string | null } & Feedback = {}) {
   const t = find(id)
   if (!t) return
   const today = toDay()
@@ -57,7 +67,7 @@ export async function moveTask(id: string, day: string | null, opts: { questId?:
   if (t.day === day && !opts.beforeId && sameAim) return
   if (!sameAim) await send({ _tag: "UpdateTask", id, questId: opts.questId ?? null })
   const r = await send({ _tag: "MoveTask", id, day, beforeId: opts.beforeId ?? null })
-  if (r.ok && !opts.quiet && t.day !== day) toast(`Moved ${quote(t)} to ${lower(dayWord(day, today))}`, { action: undoAction })
+  if (r.ok && opts.undoToast && t.day !== day) toast(`Moved ${quote(t)} to ${lower(dayWord(day, today))}`, { action: undoAction })
 }
 
 /** Shift+←/→: push a task one day later or earlier, stopping at today. */
@@ -71,7 +81,7 @@ export function nudge(id: string, dir: 1 | -1) {
     toast("Already on today. Tasks can't move into the past.", { tone: "error" })
     return
   }
-  void moveTask(id, to)
+  void moveTask(id, to, { undoToast: true })
 }
 
 /**
@@ -132,7 +142,8 @@ export async function quickAdd(input: string, target: { day: string | null; ques
   const off = day !== target.day || (p.questId && p.questId !== target.questId)
   if (off) {
     const aim = questId ? w.quests.find((q) => q.id === questId)?.title : null
-    toast(`Added ${quote(p)} to ${lower(dayWord(day, today))}${aim ? ` · ${aim}` : ""}`, { action: undoAction })
+    // No undo prompt: the task left the list on screen, so this only says where it went.
+    toast(`Added ${quote(p)} to ${lower(dayWord(day, today))}${aim ? ` · ${aim}` : ""}`)
   }
   return r.createdId ?? null
 }
@@ -152,12 +163,7 @@ export function checkEntryRange(start: number, end: number, now = Date.now()): s
 export async function logTime(input: { taskId: string | null; questId: string | null; title?: string; start: number; end: number }) {
   const err = checkEntryRange(input.start, input.end)
   if (err) return void toast(err, { tone: "error" })
-  const r = await send({ _tag: "LogTime", ...input })
-  if (r.ok) {
-    const w = ws()
-    const name = w ? entryTitle(w, { taskId: input.taskId, title: input.title || "Time block" }) : input.title
-    toast(`Logged ${formatDuration(input.end - input.start)} on ${quote({ title: name ?? "Time block" })}`, { action: undoAction })
-  }
+  await send({ _tag: "LogTime", ...input })
 }
 
 export async function updateEntry(

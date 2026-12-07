@@ -73,7 +73,6 @@ export async function reopenAim(q: Quest) {
   if (!r.ok) return
   const s = aimUi.get()
   if (s.done?.id === q.id) patch({ done: null })
-  toast(`Reopened “${q.title}”`, { action: undoAction })
 }
 
 // ---- Reordering -------------------------------------------------------------

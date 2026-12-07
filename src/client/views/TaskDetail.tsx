@@ -1,21 +1,21 @@
-import { type CSSProperties, useEffect, useRef, useState } from "react"
+import { type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, useEffect, useRef, useState } from "react"
 import { addDays, dayStart, formatDuration, relativeDay, startOfWeek, timeOfDay, toDay } from "../../shared/dates.ts"
 import type { Entry, Task, Workspace } from "../../shared/domain.ts"
 import { findOverlap, overlapMessage } from "../../shared/entries.ts"
-import { data, send } from "../api.ts"
+import { send } from "../api.ts"
 import { Glyph } from "../components/Glyph.tsx"
 import { Icon } from "../components/Icon.tsx"
 import { Markdown } from "../components/Markdown.tsx"
 import { useTagField } from "../components/QuickAdd.tsx"
 import { RepeatEditor } from "../components/RepeatEditor.tsx"
-import { checkEntryRange, deleteTask, logTime, moveTask, toggleDone, toggleTimer } from "../lib/actions.ts"
-import { closeDetail, useDetailId } from "../lib/detail.ts"
+import { checkEntryRange, deleteTask, logTime, toggleDone, toggleTimer } from "../lib/actions.ts"
+import { closeDetail, dropDetail, setLeaveGuard, useDetailId } from "../lib/detail.ts"
 import { activeQuests, type QuestMap } from "../lib/derive.ts"
 import { clock, dur, plural, shortDate } from "../lib/format.ts"
 import { checklistCount, toggleChecklist } from "../lib/markdown.ts"
-import { parseQuickAdd } from "../lib/quickAdd.ts"
+import { draftCommands, isDirty, liveFields, merged, needsScope, type Scope, type TaskEdits, withTitleInput } from "../lib/taskDraft.ts"
 import { patchView, view } from "../state.ts"
-import { toast, ui } from "../ui.ts"
+import { ui } from "../ui.ts"
 import { AIM, cap, NO_AIM } from "../words.ts"
 import "../task-detail.css"
 
@@ -27,9 +27,13 @@ interface Props {
   today: string
 }
 
+const mac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform)
+
 /**
  * The task detail panel: a side pane on wide screens, a full-screen sheet on a phone.
- * Every field saves on its own (UpdateTask, MoveTask, SetRecurrence, LogTime). Esc closes.
+ * Title, aim, day, notes and repeat are a draft: nothing is sent until Save (⌘/Ctrl+Enter),
+ * and Discard drops it. Timer, Complete, Delete and Log time act at once. Esc closes; with
+ * unsaved changes it asks first, and a second Esc discards.
  */
 export function TaskDetail(props: Props) {
   const id = useDetailId()
@@ -37,7 +41,7 @@ export function TaskDetail(props: Props) {
 
   // A deleted task (or one undone out of existence) closes the panel.
   useEffect(() => {
-    if (id && !task) closeDetail()
+    if (id && !task) dropDetail()
   }, [id, !!task])
 
   useEffect(() => {
@@ -59,7 +63,7 @@ export function TaskDetail(props: Props) {
       e.stopImmediatePropagation()
       e.preventDefault()
       ;(document.activeElement as HTMLElement | null)?.blur?.()
-      closeDetail()
+      closeDetail({ esc: true })
     }
     window.addEventListener("keydown", onKey, true)
     return () => window.removeEventListener("keydown", onKey, true)
@@ -72,44 +76,93 @@ export function TaskDetail(props: Props) {
   )
 }
 
-type Field = "title" | "notes" | "questId"
-
 function Panel({ ws, task: t, quests, entries, now, today }: Props & { task: Task }) {
   const q = quests.get(t.questId ?? "")
   const recurring = !!t.seriesId
   const running = ws.timer?.taskId === t.id
-  // Recurring copies: the first edit goes to this one and asks whether to apply it to every repeat.
-  const scope = useRef<"ask" | "this" | "all">("ask")
+  const rule = t.seriesId ? ws.series.find((s) => s.id === t.seriesId)?.rule : undefined
+  const live = liveFields(t, rule)
+
+  // The draft: only the fields the user changed, laid over the live task.
+  const [edits, setEdits] = useState<TaskEdits>({})
+  const d = merged(live, edits)
+  const dirty = isDirty(live, edits)
+  // Bumped to reset the uncontrolled title input (after a discard, a save or reading its tags).
+  const [epoch, setEpoch] = useState(0)
+  /** Waiting on "only this one / all repeats" before saving. */
   const [asking, setAsking] = useState(false)
-  const touched = useRef(new Set<Field>())
+  /** A close or switch held back by unsaved changes; runs after Discard. */
+  const [leaving, setLeaving] = useState<null | { proceed: () => void }>(null)
+  const [saving, setSaving] = useState(false)
+  const edit = (p: TaskEdits) => {
+    setEdits((e) => ({ ...e, ...p }))
+    setLeaving(null)
+  }
+
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => ref.current?.focus({ preventScroll: true }), [])
 
-  async function update(patch: Partial<Pick<Task, Field>>) {
-    for (const k of Object.keys(patch) as Field[]) touched.current.add(k)
-    const all = recurring && scope.current === "all"
-    await send({ _tag: "UpdateTask", id: t.id, ...patch, ...(all ? { applyToSeries: true } : {}) })
-    if (recurring && scope.current === "ask") setAsking(true)
-  }
-  function answer(all: boolean) {
-    scope.current = all ? "all" : "this"
+  const activeAims = activeQuests(ws)
+  /** The edits with the title's `#aim` / `@day` tags read into the aim and day. */
+  const resolved = (e: TaskEdits) => (e.title !== undefined ? withTitleInput(e, e.title, live, activeAims, today) : e)
+
+  function discard(then?: () => void) {
+    setEdits({})
     setAsking(false)
-    if (!all) return
-    const cur = data.get().view?.tasks.find((x) => x.id === t.id)
-    if (!cur) return
-    const patch: Partial<Pick<Task, Field>> = {}
-    for (const k of touched.current) (patch as Record<Field, unknown>)[k] = cur[k]
-    void send({ _tag: "UpdateTask", id: t.id, ...patch, applyToSeries: true }).then((r) => r.ok && toast("Changed every repeat from here on."))
+    setLeaving(null)
+    setEpoch((n) => n + 1)
+    then?.()
   }
 
-  async function saveTitle(input: string) {
-    const p = parseQuickAdd(input, activeQuests(ws), today)
-    const title = p.title || t.title
-    const patch: { title?: string; questId?: string } = {}
-    if (title !== t.title) patch.title = title
-    if (p.questId && p.questId !== t.questId) patch.questId = p.questId
-    if (Object.keys(patch).length) await update(patch)
-    if (p.day !== undefined && p.day !== t.day) await moveTask(t.id, p.day !== null && p.day < today ? today : p.day)
+  async function save(scope?: Scope) {
+    if (saving) return
+    const e = resolved(edits)
+    if (!isDirty(live, e)) return discard()
+    if (!scope && needsScope(t, live, e)) {
+      setEdits(e)
+      setEpoch((n) => n + 1)
+      setAsking(true)
+      return
+    }
+    setAsking(false)
+    setLeaving(null)
+    setSaving(true)
+    let ok = true
+    for (const cmd of draftCommands(t, live, e, scope)) {
+      if (!(await send(cmd)).ok) {
+        ok = false
+        break
+      }
+    }
+    setSaving(false)
+    // On a failure keep the edits: the ones that went through now match the task and drop out.
+    setEdits(ok ? {} : e)
+    setEpoch((n) => n + 1)
+  }
+
+  // Closing or switching tasks with unsaved changes asks first; a second Esc discards.
+  const state = useRef({ dirty, leaving })
+  state.current = { dirty, leaving }
+  useEffect(
+    () =>
+      setLeaveGuard((proceed, { esc }) => {
+        if (!state.current.dirty) return true
+        if (esc && state.current.leaving) {
+          discard()
+          return true
+        }
+        setAsking(false)
+        setLeaving({ proceed })
+        return false
+      }),
+    [],
+  )
+
+  const onKey = (e: ReactKeyboardEvent) => {
+    if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && !e.defaultPrevented) {
+      e.preventDefault()
+      void save()
+    }
   }
 
   const nextWeek = addDays(startOfWeek(today), 7)
@@ -120,9 +173,10 @@ function Panel({ ws, task: t, quests, entries, now, today }: Props & { task: Tas
     ["Later", null],
   ]
   const where = t.day === null ? `Later, on ${q ? `${q.title}'s` : `the ${NO_AIM}`} list` : t.day === today ? "Today" : `${relativeDay(t.day, today)} · ${shortDate(t.day)}`
+  const dq = quests.get(d.questId ?? "")
 
   return (
-    <div className="td-in" ref={ref} tabIndex={-1} style={q ? ({ "--c": q.color } as CSSProperties) : undefined}>
+    <div className={`td-in${dirty ? " dirty" : ""}`} ref={ref} tabIndex={-1} onKeyDown={onKey} style={dq ? ({ "--c": dq.color } as CSSProperties) : undefined}>
       <header className="td-head">
         <span className="td-where">
           {where}
@@ -132,7 +186,7 @@ function Panel({ ws, task: t, quests, entries, now, today }: Props & { task: Tas
             </span>
           )}
         </span>
-        <button className="td-x" aria-label="Close" title="Close (Esc)" onClick={closeDetail}>
+        <button className="td-x" aria-label="Close" title="Close (Esc)" onClick={() => closeDetail()}>
           <Icon name="close" size={16} />
         </button>
       </header>
@@ -144,37 +198,25 @@ function Panel({ ws, task: t, quests, entries, now, today }: Props & { task: Tas
               <path d="M2 5.2 4.2 7.3 8 2.9" />
             </svg>
           </button>
-          <TitleField key={t.title} task={t} onSave={saveTitle} />
+          <TitleField
+            key={`${epoch}|${t.title}`}
+            value={d.title}
+            onInput={(title) => edit({ title })}
+            onCommit={(raw) => {
+              setEdits((e) => withTitleInput({ ...e, title: raw }, raw, live, activeAims, today))
+              setEpoch((n) => n + 1)
+            }}
+          />
         </div>
-
-        {asking && (
-          <div className="td-ask" role="group" aria-label="Apply to repeats">
-            <span>This task repeats. Change only this one, or every repeat?</span>
-            <span className="td-ask-b">
-              <button className="chip" onClick={() => answer(false)}>
-                Only this one
-              </button>
-              <button className="chip on" onClick={() => answer(true)}>
-                All repeats
-              </button>
-            </span>
-          </div>
-        )}
 
         <div className="td-rows">
           <div className="td-row">
             <span className="td-k">{cap(AIM.one)}</span>
             <span className="td-v td-chips" role="radiogroup" aria-label={cap(AIM.one)}>
-              {[...activeQuests(ws), null].map((a) => {
-                const on = (a?.id ?? null) === t.questId
+              {[...activeAims, null].map((a) => {
+                const on = (a?.id ?? null) === d.questId
                 return (
-                  <button
-                    key={a?.id ?? "none"}
-                    role="radio"
-                    aria-checked={on}
-                    className={`fchip${on ? " on" : ""}`}
-                    onClick={() => !on && void update({ questId: a?.id ?? null })}
-                  >
+                  <button key={a?.id ?? "none"} role="radio" aria-checked={on} className={`fchip${on ? " on" : ""}`} onClick={() => edit({ questId: a?.id ?? null })}>
                     <Glyph quest={a} size={10} />
                     <span className="fl">{a ? a.title : NO_AIM}</span>
                   </button>
@@ -185,8 +227,8 @@ function Panel({ ws, task: t, quests, entries, now, today }: Props & { task: Tas
           <div className="td-row">
             <span className="td-k">Day</span>
             <span className="td-v td-chips">
-              {dayChips.map(([l, d]) => (
-                <button key={l} className={`fchip${t.day === d ? " on" : ""}`} aria-pressed={t.day === d} onClick={() => void moveTask(t.id, d)}>
+              {dayChips.map(([l, day]) => (
+                <button key={l} className={`fchip${d.day === day ? " on" : ""}`} aria-pressed={d.day === day} onClick={() => edit({ day })}>
                   {l}
                 </button>
               ))}
@@ -195,21 +237,64 @@ function Panel({ ws, task: t, quests, entries, now, today }: Props & { task: Tas
                 type="date"
                 aria-label="Pick a day"
                 min={today}
-                value={t.day ?? ""}
+                value={d.day ?? ""}
                 onChange={(e) => {
-                  const d = e.currentTarget.value
-                  if (d && d !== t.day) void moveTask(t.id, d)
+                  const day = e.currentTarget.value
+                  if (day && day >= today) edit({ day })
                 }}
               />
             </span>
           </div>
-          <RepeatEditor ws={ws} task={t} today={today} />
+          <RepeatEditor value={d.repeat} start={d.day ?? today} today={today} onChange={(repeat) => edit({ repeat })} />
         </div>
 
-        <Notes text={t.notes} onSave={(notes) => void update({ notes })} />
+        <Notes text={d.notes} onChange={(notes) => edit({ notes })} />
 
         <TimeHistory ws={ws} task={t} entries={entries} today={today} running={running} />
       </div>
+
+      {(dirty || asking) && (
+        <div className={`td-save${leaving ? " leaving" : ""}`} role="group" aria-label={leaving ? "Discard changes?" : "Unsaved changes"}>
+          {asking ? (
+            <>
+              <span className="td-save-m">This task repeats. Save the change for</span>
+              <span className="sp" />
+              <button className="chip" onClick={() => void save("this")}>
+                Only this one
+              </button>
+              <button className="chip td-primary" onClick={() => void save("all")}>
+                All repeats
+              </button>
+            </>
+          ) : leaving ? (
+            <>
+              <span className="td-save-m">
+                Discard changes? <span className="td-save-k">Esc again to discard</span>
+              </span>
+              <span className="sp" />
+              <button className="chip" onClick={() => setLeaving(null)}>
+                Keep editing
+              </button>
+              <button className="chip td-primary td-discard" onClick={() => discard(leaving.proceed)}>
+                Discard
+              </button>
+            </>
+          ) : (
+            <>
+              <span className="td-save-m">
+                <i className="td-dot" /> Unsaved changes
+              </span>
+              <span className="sp" />
+              <button className="chip" onClick={() => discard()}>
+                Discard
+              </button>
+              <button className="chip td-primary" disabled={saving} title={`Save (${mac ? "⌘" : "Ctrl"}+Enter)`} onClick={() => void save()}>
+                Save
+              </button>
+            </>
+          )}
+        </div>
+      )}
 
       <footer className="td-foot">
         {!t.done && (
@@ -237,26 +322,34 @@ function Panel({ ws, task: t, quests, entries, now, today }: Props & { task: Tas
   )
 }
 
-/** The title, with `#aim` and `@day` as in quick add. Saves on Enter or blur. */
-function TitleField({ task, onSave }: { task: Task; onSave: (v: string) => Promise<void> }) {
+/** The title, with `#aim` and `@day` as in quick add; they are read into the draft on Enter or blur. */
+function TitleField({ value, onInput, onCommit }: { value: string; onInput: (v: string) => void; onCommit: (v: string) => void }) {
   const ref = useRef<HTMLInputElement>(null)
-  const f = useTagField(ref, task.title)
+  const f = useTagField(ref, value)
+  // Only tags (or an emptied title, which falls back to the saved one) need reading in.
+  const commit = () => {
+    const v = ref.current?.value.trim() ?? ""
+    if (!v || /(^|\s)[#@][^\s#@]+$/.test(v)) onCommit(v)
+  }
   return (
     <span className={`td-title${f.open ? " open" : ""}`}>
       <input
         ref={ref}
         className="td-title-in"
-        defaultValue={task.title}
+        defaultValue={value}
         aria-label="Task title"
         {...f.inputProps}
+        onChange={(e) => {
+          f.inputProps.onChange(e)
+          onInput(e.currentTarget.value)
+        }}
         onBlur={() => {
           f.closeSoon()
-          const v = ref.current?.value.trim()
-          if (v && v !== task.title) void onSave(v)
+          commit()
         }}
         onKeyDown={(e) => {
           if (f.onKey(e)) return
-          if (e.key === "Enter") e.currentTarget.blur()
+          if (e.key === "Enter" && !e.metaKey && !e.ctrlKey) e.currentTarget.blur()
         }}
       />
       {f.chips}
@@ -265,38 +358,20 @@ function TitleField({ task, onSave }: { task: Task; onSave: (v: string) => Promi
   )
 }
 
-/** Markdown notes: a preview that turns into a plain textarea when clicked. Autosaves while typing and on blur. */
-function Notes({ text, onSave }: { text: string; onSave: (v: string) => void }) {
-  const [draft, setDraft] = useState(text)
+/**
+ * Markdown notes: a preview that turns into a plain textarea when clicked. Part of the draft,
+ * checklist ticks in the preview included, so one Save or Discard covers everything here.
+ */
+function Notes({ text, onChange }: { text: string; onChange: (v: string) => void }) {
   const [editing, setEditing] = useState(false)
-  const last = useRef(text)
-  const pending = useRef<string | null>(null)
-  const timer = useRef(0)
   const area = useRef<HTMLTextAreaElement>(null)
-  const save = useRef(onSave)
-  save.current = onSave
-
-  useEffect(() => {
-    setDraft((cur) => (cur === last.current ? text : cur))
-    last.current = text
-  }, [text])
-
-  const flush = () => {
-    window.clearTimeout(timer.current)
-    const v = pending.current
-    pending.current = null
-    if (v === null || v === last.current) return
-    last.current = v
-    save.current(v)
-  }
-  useEffect(() => () => flush(), [])
 
   const edit = () => {
     setEditing(true)
     requestAnimationFrame(() => area.current?.focus())
   }
-  const showPreview = !editing && draft.trim() !== ""
-  const cl = checklistCount(draft)
+  const showPreview = !editing && text.trim() !== ""
+  const cl = checklistCount(text)
 
   return (
     <section className="td-sec">
@@ -324,15 +399,7 @@ function Notes({ text, onSave }: { text: string; onSave: (v: string) => void }) 
             edit()
           }}
         >
-          <Markdown
-            text={draft}
-            onToggle={(line) => {
-              const next = toggleChecklist(draft, line)
-              setDraft(next)
-              pending.current = next
-              flush()
-            }}
-          />
+          <Markdown text={text} onToggle={(line) => onChange(toggleChecklist(text, line))} />
         </div>
       ) : (
         <>
@@ -340,28 +407,13 @@ function Notes({ text, onSave }: { text: string; onSave: (v: string) => void }) 
             ref={area}
             className="td-notes-in"
             placeholder="Notes. Markdown works: # heading, **bold**, [link](https://…), - [ ] checklist"
-            value={draft}
+            value={text}
             rows={4}
-            onChange={(e) => {
-              const v = e.currentTarget.value
-              setDraft(v)
-              pending.current = v
-              window.clearTimeout(timer.current)
-              timer.current = window.setTimeout(flush, 700)
-            }}
+            onChange={(e) => onChange(e.currentTarget.value)}
             onFocus={() => setEditing(true)}
-            onBlur={() => {
-              flush()
-              setEditing(false)
-            }}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
-                e.preventDefault()
-                e.currentTarget.blur()
-              }
-            }}
+            onBlur={() => setEditing(false)}
           />
-          {editing && <div className="td-hint">Saves as you type. Click outside to preview.</div>}
+          {editing && <div className="td-hint">Click outside to preview.</div>}
         </>
       )}
     </section>

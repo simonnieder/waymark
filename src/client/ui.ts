@@ -16,7 +16,8 @@ export interface UiState {
   settingsOpen: boolean
   shortcutsOpen: boolean
   questDialog: QuestDialogState
-  toasts: Toast[]
+  /** At most one toast at a time: a new one replaces it. Toasts.tsx times it out. */
+  toast: Toast | null
 }
 
 export const ui = createStore<UiState>({
@@ -25,7 +26,7 @@ export const ui = createStore<UiState>({
   settingsOpen: false,
   shortcutsOpen: false,
   questDialog: null,
-  toasts: [],
+  toast: null,
 })
 
 export const patchUi = (p: Partial<UiState>) => ui.set((s) => ({ ...s, ...p }))
@@ -37,11 +38,10 @@ export const hover = { taskId: null as string | null }
 let toastSeq = 0
 export function toast(message: string, opts: Omit<Toast, "id" | "message"> = {}) {
   const id = ++toastSeq
-  ui.set((s) => ({ ...s, toasts: [...s.toasts.slice(-3), { id, message, ...opts }] }))
-  window.setTimeout(() => dismissToast(id), opts.action ? 6000 : 3500)
+  patchUi({ toast: { id, message, ...opts } })
   return id
 }
-export const dismissToast = (id: number) => ui.set((s) => ({ ...s, toasts: s.toasts.filter((t) => t.id !== id) }))
+export const dismissToast = (id: number) => ui.set((s) => (s.toast?.id === id ? { ...s, toast: null } : s))
 
 /** Quick-add inputs register here so the N shortcut can focus the one on screen. */
 const quickAdds: HTMLInputElement[] = []
