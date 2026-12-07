@@ -6,15 +6,15 @@ import { openDetail } from "../lib/detail.ts"
 import { dayBounds, lastEnded, type QuestMap, taskLoggedMs } from "../lib/derive.ts"
 import { dur } from "../lib/format.ts"
 import { NO_AIM } from "../words.ts"
-import { DotClock } from "./DotClock.tsx"
+import { DotClock, DotIdle } from "./DotClock.tsx"
 import { Glyph } from "./Glyph.tsx"
 
 /** Dot pitch for the big clock: 7 rows, about 35px tall. */
 const CLOCK_PITCH = 5
 
 /**
- * Today's timer card (the first version). Idle: "Nothing running", 'Start "task"?', the time
- * since the last block ended as a dim clock, and a Start chip. Running: "Now · aim", the task,
+ * Today's timer card. Idle: 'Start "task"?' with a small dim dot counter of the time since the
+ * last block ended, and a Start chip. Running: "Now · aim", the task,
  * a big live clock, and Stop / Done.
  */
 export function NowLine({ ws, quests, next, today }: { ws: Workspace; quests: QuestMap; next: Task | undefined; today: string }) {
@@ -30,13 +30,13 @@ export function NowLine({ ws, quests, next, today }: { ws: Workspace; quests: Qu
     return (
       <div className={`now idle${next ? "" : " clear"}`}>
         <div className="nl">
-          <div className="na">Nothing running</div>
-          <div className="nt" style={{ color: "var(--ink-2)" }}>
-            {next ? `Start “${next.title}”?` : "All clear."}
-          </div>
-        </div>
-        <div className="nclock" data-tip={last ? "Since the last block ended" : undefined}>
-          <DotClock ms={idle} pitch={CLOCK_PITCH} className="idle" />
+          <div className="nt nq">{next ? <>Start “<span>{next.title}</span>”?</> : "All clear."}</div>
+          {last && (
+            <div className="nidle" data-tip="Since the last block ended">
+              <span>idle</span>
+              <DotIdle ms={idle} pitch={2} />
+            </div>
+          )}
         </div>
         {next && (
           <div className="nb">

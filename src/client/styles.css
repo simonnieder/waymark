@@ -765,4 +765,9 @@ h1 .dim { color: var(--ink-3); }
 .now .nglyph { display: inline-flex; color: var(--c); animation: nblink 1.6s var(--ease) infinite; }
 @keyframes nblink { 50% { opacity: .25; } }
 @media (prefers-reduced-motion: reduce) { .now .nglyph { animation: none; } }
+.now.idle .nq { color: var(--ink-3); margin-top: 0; font-size: 17px; }
+.now.idle .nq span { color: var(--ink); }
+.now .nidle { display: flex; align-items: center; gap: 7px; margin-top: 8px; font: 11px var(--mono); color: var(--ink-4); }
+.now .nidle .led { color: var(--ink-3); }
+.now.idle .nb .chip { height: 34px; padding: 0 10px 0 16px; font-size: 14px; border-radius: 17px; }
 .now .stopdot { width: 7px; height: 7px; border-radius: 2px; background: var(--fail); display: block; }

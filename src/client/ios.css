@@ -73,7 +73,7 @@ html.ios-pwa.kb .qsug { top: auto; bottom: calc(100% + 4px); }
   .now { margin-top: 16px; }
   .now.idle { flex-wrap: nowrap; gap: 10px; padding: 6px 6px 6px 14px; border-radius: 10px; }
   .now.idle .nl { flex: 1; flex-basis: auto; }
-  .now.idle .na, .now.idle .nclock, .now.idle kbd { display: none; }
+  .now.idle .na, .now.idle .nclock, .now.idle .nidle, .now.idle kbd { display: none; }
   .now.idle .nt { margin-top: 0; font-size: 14.5px; }
   .now.idle.clear { padding: 10px 14px; }
   .now.idle .nb .chip { height: 34px; padding: 0 16px; }
