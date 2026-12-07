@@ -51,7 +51,7 @@ interface Item {
 type Drag = (
   | { kind: "new"; a: number; b: number; y0: number }
   | { kind: "move"; id: string; s0: number; e0: number; m0: number; y0: number; s: number; e: number; moved: boolean; el: Element }
-  | { kind: "resize"; id: string; s0: number; e0: number; m0: number; s: number; e: number }
+  | { kind: "resize"; edge: "start" | "end"; id: string; s0: number; e0: number; m0: number; s: number; e: number }
 ) & { lift?: boolean }
 
 export function DayCalendar({ ws, quests, entries, now, today }: Props) {
@@ -239,10 +239,12 @@ export function DayCalendar({ ws, quests, entries, now, today }: Props) {
     const m0 = minuteAt(ev.clientY)
     const box = el.getBoundingClientRect()
     // A fingertip can't find the 7px handle: on touch the bottom 14px of a tall enough block resize it.
-    const resize = (ev.target as Element).classList.contains("rz") || (touch && box.height >= 36 && ev.clientY > box.bottom - 14)
+    const target = ev.target as Element
+    const top = target.classList.contains("rz-top") || (touch && box.height >= 36 && ev.clientY < box.top + 12)
+    const resize = top || target.classList.contains("rz") || (touch && box.height >= 36 && ev.clientY > box.bottom - 14)
     const pick = (lift: boolean): Drag =>
       resize
-        ? { kind: "resize", id: it.id, s0: it.s, e0: it.e, m0, s: it.s, e: it.e, lift }
+        ? { kind: "resize", edge: top ? "start" : "end", id: it.id, s0: it.s, e0: it.e, m0, s: it.s, e: it.e, lift }
         : { kind: "move", id: it.id, s0: it.s, e0: it.e, m0, y0: ev.clientY, s: it.s, e: it.e, moved: false, el, lift }
     const follow = (clientY: number) => {
       const d = dragRef.current
@@ -250,7 +252,10 @@ export function DayCalendar({ ws, quests, entries, now, today }: Props) {
       const dm = minuteAt(clientY) - d.m0
       // Snap against the neighbours on either side of where the block sits now.
       const [lo, hi] = gap(d.s0, d.id)
-      if (d.kind === "resize") {
+      if (d.kind === "resize" && d.edge === "start") {
+        const start = Math.max(lo, fromM, Math.min(d.e0 - SNAP, snap(d.s0 + dm)))
+        setDrag({ ...d, s: start })
+      } else if (d.kind === "resize") {
         const end = Math.min(hi, Math.max(d.s0 + SNAP, snap(d.e0 + dm)))
         setDrag({ ...d, e: end })
       } else {
@@ -274,7 +279,7 @@ export function DayCalendar({ ws, quests, entries, now, today }: Props) {
       const span = `${minuteLabel(Math.round(d.s))}–${minuteLabel(Math.round(d.e) % 1440)}`
       void updateEntry(
         d.id,
-        d.kind === "move" ? { start, end } : { end },
+        d.kind === "move" ? { start, end } : d.edge === "start" ? { start } : { end },
         d.kind === "move" ? `Moved “${it.title}” to ${span}` : `“${it.title}” now ${formatDuration(end - start)}`,
       )
     }
@@ -296,6 +301,25 @@ export function DayCalendar({ ws, quests, entries, now, today }: Props) {
     ev.preventDefault()
     setDrag(pick(false))
     track((e) => follow(e.clientY), commit)
+  }
+
+  /**
+   * Double-click an edge: the end grows to the next block's start (or now, or the day's end),
+   * the start reaches back to the previous block's end.
+   */
+  function joinEdge(ev: { stopPropagation: () => void }, it: Item, edge: "start" | "end") {
+    ev.stopPropagation()
+    const [lo, hi] = gap(it.s, it.id)
+    if (edge === "end") {
+      if (hi <= it.e) return
+      const end = Math.min(Date.now(), base + Math.round(hi * 60000))
+      void updateEntry(it.id, { end }, `“${it.title}” now ${formatDuration(end - (base + it.s * 60000))}`)
+    } else {
+      // Only join an actual block before it, never stretch back to midnight.
+      if (lo >= it.s || !items.some((o) => o.id !== it.id && o.e === lo)) return
+      const start = base + Math.round(lo * 60000)
+      void updateEntry(it.id, { start }, `“${it.title}” now ${formatDuration(base + it.e * 60000 - start)}`)
+    }
   }
 
   const hours = []
@@ -374,7 +398,12 @@ export function DayCalendar({ ws, quests, entries, now, today }: Props) {
                   ) : (
                     <span className="cd num">{dur((it.e - it.s) * 60000)}</span>
                   )}
-                  {it.editable && <i className="rz" aria-hidden="true" />}
+                  {it.editable && (
+                    <>
+                      <i className="rz rz-top" aria-hidden="true" data-tip="Drag to move the start · double-click to join the block before" onDoubleClick={(e) => joinEdge(e, it, "start")} />
+                      <i className="rz" aria-hidden="true" data-tip="Drag to resize · double-click to join the next block (or now)" onDoubleClick={(e) => joinEdge(e, it, "end")} />
+                    </>
+                  )}
                 </div>
               )
             })}
