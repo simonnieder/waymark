@@ -44,21 +44,24 @@ export function Ribbon({ ws, quests, entries, today }: Props) {
               Today
             </button>
           )}
-        </div>
-        <div className="hrs" data-tip={`Logged on ${AIM.many} this week, against your weekly target`}>
-          <span className="num">{dur(aimMs)}</span>
-          <span className="of num">of {dur(target)}</span>
-          <span className="bar">
-            <i style={{ width: `${target ? Math.min(100, (aimMs / target) * 100) : 0}%` }} />
+          <span className="btns">
+            <button className="wkey" onClick={() => toggleOverlay("week")} aria-label="Week overview" data-tip="Week overview">
+              W
+            </button>
+            <button className="wkey" onClick={() => toggleOverlay("aims")} aria-label={cap(AIM.many)} data-tip={cap(AIM.many)}>
+              ⇧A
+            </button>
           </span>
         </div>
-        <div className="btns">
-          <button className="chip" onClick={() => toggleOverlay("week")} aria-label="Week overview">
-            Week <kbd>W</kbd>
-          </button>
-          <button className="chip" onClick={() => toggleOverlay("aims")} aria-label={cap(AIM.many)}>
-            {cap(AIM.many)} <kbd>⇧A</kbd>
-          </button>
+        <div className="hrs" data-tip={`Logged on ${AIM.many} this week, against your weekly target`}>
+          <span className="num got">{dur(aimMs)}</span>
+          <span className="segs" aria-hidden="true">
+            {Array.from({ length: 7 }, (_, i) => {
+              const f = target ? Math.min(7, (aimMs / target) * 7) - i : 0
+              return <i key={i} style={{ "--p": `${Math.max(0, Math.min(1, f)) * 100}%` } as CSSProperties} />
+            })}
+          </span>
+          <span className="of num">{dur(target)}</span>
         </div>
       </div>
     </nav>
