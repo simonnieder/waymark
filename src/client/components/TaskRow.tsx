@@ -306,8 +306,13 @@ function TitleEditor({ task, quest }: { task: Task; quest: Quest | undefined }) 
   const f = useTagField(ref, task.title)
   const [menu, setMenu] = useState(false)
   useEffect(() => {
-    ref.current?.focus()
-    ref.current?.select()
+    const el = ref.current
+    if (!el) return
+    el.focus()
+    const caret = view.get().editCaret
+    if (caret === "start") el.setSelectionRange(0, 0)
+    else if (caret === "end") el.setSelectionRange(el.value.length, el.value.length)
+    else el.select()
   }, [])
   const closed = useRef(false)
   const done = (save: boolean) => {

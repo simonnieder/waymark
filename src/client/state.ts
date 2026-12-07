@@ -32,6 +32,8 @@ export interface ViewState {
   showDone: boolean
   /** Task whose title is being edited inline. */
   editId: string | null
+  /** Where the inline editor puts the caret: select all (e), start (i) or end (a). */
+  editCaret: "all" | "start" | "end"
   /** Recently added task to highlight briefly. */
   flashId: string | null
   cal: CalPop | null
@@ -74,6 +76,7 @@ export const view = createStore<ViewState>({
   openAims: [],
   showDone: false,
   editId: null,
+  editCaret: "all",
   flashId: null,
   cal: null,
   aimFilter: savedFilter(),

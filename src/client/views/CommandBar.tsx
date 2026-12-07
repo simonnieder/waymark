@@ -103,7 +103,7 @@ function actions(ws: Workspace, today: string): Item[] {
     a("today", "Go to today", "today", () => goToDay(today), undefined, "day home list now"),
     a("week", "Week overview", "week", () => setOverlay("week"), ["W"], "plan"),
     a("focus", "Focus screen", "focus", () => setOverlay("focus"), ["F"]),
-    a("aims", cap(AIM.many), "quests", () => setOverlay("aims"), ["A"], "goals quests later backlog drawer"),
+    a("aims", cap(AIM.many), "quests", () => setOverlay("aims"), ["Shift", "A"], "goals quests later backlog drawer"),
     a("review", "Weekly review", "review", () => openReview(), ["R"], "reflection stats hours"),
     a("settings", "Settings", "settings", () => toggleSettings(true), [","], "preferences options"),
     a("keys", "Keyboard shortcuts", "keyboard", () => patchView({ keys: true }), ["?"], "help keys"),

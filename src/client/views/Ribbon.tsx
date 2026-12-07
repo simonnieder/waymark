@@ -57,7 +57,7 @@ export function Ribbon({ ws, quests, entries, today }: Props) {
             Week <kbd>W</kbd>
           </button>
           <button className="chip" onClick={() => toggleOverlay("aims")} aria-label={cap(AIM.many)}>
-            {cap(AIM.many)} <kbd>A</kbd>
+            {cap(AIM.many)} <kbd>⇧A</kbd>
           </button>
         </div>
       </div>

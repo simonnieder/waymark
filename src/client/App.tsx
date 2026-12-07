@@ -314,7 +314,19 @@ function useKeyboard() {
           toggleOverlay("week")
           break
         case "a":
-          toggleOverlay("aims")
+          // a: append to the title (vim); Shift+A: the aims drawer.
+          if (ev.shiftKey || !sel) toggleOverlay("aims")
+          else patchView({ editId: sel.id, editCaret: "end" })
+          break
+        case "i":
+          if (sel) patchView({ editId: sel.id, editCaret: "start" })
+          break
+        case "x":
+          if (sel) void toggleDone(sel.id, { undoToast: true })
+          break
+        case "/":
+          ev.preventDefault()
+          openCommandBar()
           break
         case "r":
           if (s.overlay === "review") setOverlay(null)
@@ -387,7 +399,7 @@ function useKeyboard() {
           if (sel) openDetail(sel.id)
           break
         case "e":
-          if (sel) patchView({ editId: sel.id })
+          if (sel) patchView({ editId: sel.id, editCaret: "all" })
           break
         case "z":
           void undo()
