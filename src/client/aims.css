@@ -20,34 +20,34 @@
 .linkish.danger:hover { color: var(--fail); text-decoration-color: color-mix(in oklab, var(--fail) 50%, transparent); }
 
 /* Inline editor. */
-.aim-edit { display: flex; flex-direction: column; gap: 2px; padding: 4px 0 10px; margin-bottom: 4px; border-bottom: 1px solid var(--rule); }
+.aim-edit { display: flex; flex-direction: column; gap: 2px; padding: 4px 0 10px; margin-bottom: 4px; }
 .ae-row { display: grid; grid-template-columns: 52px minmax(0, 1fr); align-items: center; gap: 8px; min-height: 34px; }
 .ae-l { font-size: 12px; color: var(--ink-3); }
-.ae-title { font: inherit; font-size: 13.5px; color: var(--ink); background: var(--paper); border: 0; border-radius: 7px; height: 30px; padding: 0 9px; box-shadow: inset 0 0 0 1px var(--line); outline: none; min-width: 0; }
+.ae-title { font: inherit; font-size: 13.5px; color: var(--ink); background: var(--fill); border: 0; border-radius: 7px; height: 30px; padding: 0 9px; outline: none; min-width: 0; }
 .ae-title:focus { box-shadow: inset 0 0 0 1px var(--line-lit); }
 .ae-swatches, .ae-icons { display: flex; flex-wrap: wrap; gap: 5px; padding: 4px 0; }
 .ae-sw { all: unset; cursor: pointer; width: 18px; height: 18px; border-radius: 6px; background: var(--c); box-shadow: inset 0 0 0 1px #00000026; transition: transform 120ms var(--ease), box-shadow 120ms var(--ease); }
 .ae-sw:hover { transform: scale(1.1); }
 .ae-sw[aria-checked="true"] { box-shadow: 0 0 0 2px var(--raised), 0 0 0 3.5px var(--c); }
 .ae-sw:focus-visible { box-shadow: 0 0 0 2px var(--raised), 0 0 0 3.5px var(--line-lit); }
-.ae-ic { all: unset; cursor: pointer; width: 24px; height: 24px; border-radius: 6px; display: grid; place-items: center; font-size: 13px; line-height: 1; color: var(--c); box-shadow: inset 0 0 0 1px var(--line); }
-.ae-ic:hover { box-shadow: inset 0 0 0 1px var(--line-lit); }
-.ae-ic[aria-checked="true"] { background: var(--pane); box-shadow: inset 0 0 0 1.5px var(--ink-2); }
+.ae-ic { all: unset; cursor: pointer; width: 24px; height: 24px; border-radius: 6px; display: grid; place-items: center; font-size: 13px; line-height: 1; color: var(--c); background: var(--fill-soft); }
+.ae-ic:hover { background: var(--fill-hover); }
+.ae-ic[aria-checked="true"] { background: var(--fill-on); box-shadow: inset 0 0 0 1.5px var(--ink-2); }
 .ae-ic:focus-visible { box-shadow: inset 0 0 0 1.5px var(--line-lit); }
-.ae-custom { width: 34px; height: 24px; box-sizing: border-box; font: inherit; font-size: 13px; text-align: center; color: var(--ink); background: var(--paper); border: 0; border-radius: 6px; box-shadow: inset 0 0 0 1px var(--line); outline: none; }
+.ae-custom { width: 34px; height: 24px; box-sizing: border-box; font: inherit; font-size: 13px; text-align: center; color: var(--ink); background: var(--fill); border: 0; border-radius: 6px; outline: none; }
 .ae-custom.on { box-shadow: inset 0 0 0 1.5px var(--ink-2); }
 .ae-custom:focus { box-shadow: inset 0 0 0 1px var(--line-lit); }
 .ae-custom::placeholder { color: var(--ink-4); }
 
 /* The calm line after completing an aim. */
 .aim-done { display: flex; align-items: center; gap: 10px; margin: 0 0 8px; padding: 10px 12px; border-radius: 10px; font-size: 13px; color: var(--ink-2);
-  background: color-mix(in oklab, var(--c) 9%, transparent); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--c) 28%, transparent); animation: aimdone 420ms var(--ease-out) both; }
+  background: color-mix(in oklab, var(--c) 12%, transparent); animation: aimdone 420ms var(--ease-out) both; }
 .aim-done .ad-mark { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; flex: none; color: var(--paper); background: var(--c); }
 .aim-done .ad-line { flex: 1; min-width: 0; line-height: 1.4; }
 @keyframes aimdone { from { opacity: 0; transform: translateY(-4px); } }
 
 /* Completed archive, collapsed by default. */
-.aim-archive { margin-top: 14px; border-top: 1px solid var(--rule); padding-top: 6px; }
+.aim-archive { margin-top: 14px; padding-top: 6px; }
 .arch-head { all: unset; box-sizing: border-box; width: 100%; display: flex; align-items: center; gap: 8px; padding: 9px 10px; border-radius: 8px; font-size: 12.5px; color: var(--ink-3); cursor: pointer; }
 .arch-head:hover { color: var(--ink-2); background: color-mix(in oklab, var(--ink) 3%, transparent); }
 .arch-head:focus-visible { box-shadow: inset 0 0 0 1.5px var(--line-lit); }
@@ -71,7 +71,7 @@
 .ad-foot { display: flex; align-items: center; gap: 8px; margin-top: 16px; }
 .ad-note { flex: 1; font-size: 12px; color: var(--ink-3); }
 .chip.danger.on { color: var(--fail); }
-.chip.danger.on:hover { box-shadow: var(--edge), inset 0 0 0 1px color-mix(in oklab, var(--fail) 45%, transparent); }
+.chip.danger.on:hover { background: color-mix(in oklab, var(--fail) 14%, transparent); }
 
 @media (hover: none) {
   .aim-grip:not(.none) { color: var(--ink-3); width: 30px; }

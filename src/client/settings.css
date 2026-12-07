@@ -1,7 +1,7 @@
 /* Settings sheet, hours fields and aim goals. Loaded by views/SettingsSheet.tsx. */
 
 .sheet.settings { width: min(460px, 100%); padding-bottom: 14px; }
-.set-sec { border-top: 1px solid var(--rule); padding: 12px 0 6px; }
+.set-sec { padding: 12px 0 6px; }
 .set-sec h3 { margin: 0 0 6px; font-size: 11.5px; font-weight: 500; color: var(--ink-3); letter-spacing: 0; }
 .set-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 7px 0; min-height: 32px; }
 .set-row.stack { flex-direction: column; align-items: stretch; gap: 8px; }
@@ -13,19 +13,19 @@
 .set-goal .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .set-empty { font-size: 12.5px; color: var(--ink-3); }
 .set-foot { margin-top: 8px; font-size: 11.5px; color: var(--ink-3); }
-.set-foot kbd, .sheet.settings kbd { font-family: var(--mono); font-size: 10.5px; padding: 1px 5px; border-radius: 4px; box-shadow: inset 0 0 0 1px var(--line); }
+.set-foot kbd, .sheet.settings kbd { font-family: var(--mono); font-size: 10.5px; padding: 1px 5px; border-radius: 4px; background: var(--fill); }
 
-.seg { display: inline-flex; padding: 2px; border-radius: 9px; box-shadow: inset 0 0 0 1px var(--line); flex: none; }
+.seg { display: inline-flex; padding: 2px; border-radius: 9px; background: var(--fill); flex: none; }
 .seg button { all: unset; cursor: pointer; font-size: 12px; color: var(--ink-3); padding: 0 10px; height: 26px; display: inline-grid; place-items: center; border-radius: 7px; white-space: nowrap; transition: color 150ms var(--ease), background 150ms var(--ease); }
 .seg button:hover { color: var(--ink); }
-.seg button.on { color: var(--ink); background: var(--pane); box-shadow: var(--edge); }
+.seg button.on { color: var(--ink); background: var(--fill-on); }
 .seg button:focus-visible { outline: 1.5px solid var(--line-lit); outline-offset: -1px; }
 
-.set-select { font: inherit; font-family: var(--mono); font-size: 12.5px; color: var(--ink); background: var(--paper); border: 0; border-radius: 7px; height: 28px; padding: 0 8px; box-shadow: inset 0 0 0 1px var(--line); cursor: pointer; }
+.set-select { font: inherit; font-family: var(--mono); font-size: 12.5px; color: var(--ink); background: var(--fill); border: 0; border-radius: 7px; height: 28px; padding: 0 8px; cursor: pointer; }
 .set-select:focus-visible { outline: 1.5px solid var(--line-lit); }
 
 .hrs-in { display: inline-flex; align-items: center; gap: 5px; flex: none; }
-.hrs-in input { width: 52px; height: 28px; box-sizing: border-box; font: inherit; font-family: var(--mono); font-size: 12.5px; text-align: right; color: var(--ink); background: var(--paper); border: 0; border-radius: 7px; padding: 0 8px; box-shadow: inset 0 0 0 1px var(--line); outline: none; }
+.hrs-in input { width: 52px; height: 28px; box-sizing: border-box; font: inherit; font-family: var(--mono); font-size: 12.5px; text-align: right; color: var(--ink); background: var(--fill); border: 0; border-radius: 7px; padding: 0 8px; outline: none; }
 .hrs-in input:focus { box-shadow: inset 0 0 0 1px var(--line-lit); }
 .hrs-in input::placeholder { color: var(--ink-3); }
 .hrs-in .u { font-size: 12px; color: var(--ink-3); }

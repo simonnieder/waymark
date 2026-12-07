@@ -30,7 +30,7 @@
 .cmdk-keys { display: inline-flex; gap: 4px; flex: none; }
 .cmdk-keys kbd { min-width: 9px; text-align: center; }
 .cmdk-aim { display: inline-flex; align-items: center; gap: 6px; height: 20px; padding: 0 8px; border-radius: 999px; font-size: 11.5px; color: var(--ink-2);
-  box-shadow: inset 0 0 0 1px var(--line); white-space: nowrap; max-width: 130px; overflow: hidden; text-overflow: ellipsis; flex: none; }
+  background: var(--fill); white-space: nowrap; max-width: 130px; overflow: hidden; text-overflow: ellipsis; flex: none; }
 .cmdk-aim i { width: 6px; height: 6px; border-radius: 2px; background: var(--c); flex: none; }
 .cmdk-check { all: unset; box-sizing: border-box; width: 16px; height: 16px; margin: 0 1px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--line-lit); flex: none; cursor: pointer; display: grid; place-items: center; }
 .cmdk-check:hover { box-shadow: inset 0 0 0 1.5px var(--ink); }
@@ -39,7 +39,7 @@
 .cmdk-check.done svg { opacity: 1; }
 .cmdk-empty { padding: 18px 10px; font-size: 13px; color: var(--ink-3); }
 
-.cmdk-foot { display: flex; align-items: center; gap: 14px; padding: 9px 16px; border-top: 1px solid var(--rule); font-size: 11.5px; color: var(--ink-3); flex: none; }
+.cmdk-foot { display: flex; align-items: center; gap: 14px; padding: 9px 16px; font-size: 11.5px; color: var(--ink-3); flex: none; }
 .cmdk-foot span { display: inline-flex; align-items: center; gap: 4px; }
 .cmdk-foot kbd { font-size: 10px; padding: 2px 4px; }
 .cmdk-foot .r { margin-left: auto; font-family: var(--mono); font-size: 11px; }

@@ -28,8 +28,8 @@
 /* header */
 .rv-top { display: flex; align-items: center; gap: 12px 18px; flex-wrap: wrap; }
 .rv-nav { display: flex; align-items: center; gap: 4px; }
-.rv-arrow { all: unset; box-sizing: border-box; width: 28px; height: 28px; border-radius: 999px; display: grid; place-items: center; color: var(--ink-2); cursor: pointer; box-shadow: inset 0 0 0 1px var(--line); transition: color 150ms var(--ease), box-shadow 150ms var(--ease); }
-.rv-arrow:hover { color: var(--ink); box-shadow: inset 0 0 0 1px var(--line-lit); }
+.rv-arrow { all: unset; box-sizing: border-box; width: 28px; height: 28px; border-radius: 999px; display: grid; place-items: center; color: var(--ink-2); cursor: pointer; background: var(--fill); transition: color 150ms var(--ease), background 150ms var(--ease), box-shadow 150ms var(--ease); }
+.rv-arrow:hover { color: var(--ink); background: var(--fill-hover); }
 .rv-arrow:focus-visible { box-shadow: inset 0 0 0 1.5px var(--line-lit); }
 .rv-arrow:disabled { opacity: .3; cursor: default; pointer-events: none; }
 .rv-range { font-size: 13px; color: var(--ink); padding: 0 8px; min-width: 150px; text-align: center; white-space: nowrap; }
@@ -44,9 +44,9 @@
 .rv-lede { margin: 10px 0 0; color: var(--muted); font-size: 14.5px; line-height: 1.5; max-width: 680px; }
 
 /* figures */
-.rv-figs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 24px; border-top: 1px solid var(--rule); }
+.rv-figs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 24px; }
 .rv-fig { padding: 14px 16px 4px 0; min-width: 0; }
-.rv-fig + .rv-fig { padding-left: 16px; border-left: 1px solid var(--rule); }
+.rv-fig + .rv-fig { padding-left: 16px; }
 .rv-fig .fl { font-size: 12.5px; color: var(--ink-3); }
 .rv-fig .fv { font-size: 24px; font-weight: 500; letter-spacing: -0.02em; margin-top: 6px; display: flex; align-items: baseline; gap: 7px; white-space: nowrap; }
 .rv-fig .fv small { font-size: 12.5px; font-weight: 400; color: var(--ink-3); letter-spacing: -0.01em; }
@@ -59,7 +59,7 @@
 .rv-fig .dots i.later { background: transparent; box-shadow: inset 0 0 0 1px var(--rv-track); }
 
 /* cards */
-.rv-card { margin-top: 16px; border-radius: 12px; box-shadow: inset 0 0 0 1px var(--line); padding: 16px 18px 14px; min-width: 0; }
+.rv-card { margin-top: 16px; border-radius: 12px; background: var(--fill-soft); padding: 16px 18px 14px; min-width: 0; }
 .rv-ch { display: flex; align-items: baseline; gap: 4px 10px; margin-bottom: 10px; flex-wrap: wrap; }
 .rv-ch h2 { margin: 0; font-size: 15px; font-weight: 500; letter-spacing: -0.015em; }
 .rv-ch .cs { font-size: 12.5px; color: var(--ink-3); }
@@ -154,7 +154,7 @@
 .rv-side h3 { margin: 0; font-size: 20px; font-weight: 500; letter-spacing: -0.02em; }
 .rv-side .sl { font-size: 12.5px; color: var(--ink-3); margin: 22px 0 8px; display: flex; justify-content: space-between; }
 .rv-side .sl .num { font-size: 12px; }
-.rv-refl { all: unset; box-sizing: border-box; display: block; width: 100%; min-height: 112px; font: 400 14px/1.55 var(--sans); letter-spacing: -0.01em; color: var(--ink); padding: 11px 13px; border-radius: 10px; box-shadow: inset 0 0 0 1px var(--line); white-space: pre-wrap; resize: vertical; transition: box-shadow 150ms var(--ease); }
+.rv-refl { all: unset; box-sizing: border-box; display: block; width: 100%; min-height: 112px; font: 400 14px/1.55 var(--sans); letter-spacing: -0.01em; color: var(--ink); padding: 11px 13px; border-radius: 10px; background: var(--fill); white-space: pre-wrap; resize: vertical; transition: box-shadow 150ms var(--ease); }
 .rv-refl:focus { box-shadow: inset 0 0 0 1px var(--line-lit); }
 .rv-refl::placeholder { color: var(--ink-3); }
 .rv-note { font-size: 13px; line-height: 1.5; color: var(--ink-2); padding: 9px 12px; border-radius: 10px; background: color-mix(in oklab, var(--ink) 3%, transparent); margin-bottom: 6px; }
@@ -172,7 +172,7 @@
 .rv-foot .st { font-size: 12px; color: var(--ink-3); flex: 1; min-width: 0; }
 .rv .chip.solid { background: var(--ink); color: var(--paper); box-shadow: none; }
 .rv .chip.solid:hover { background: color-mix(in oklab, var(--ink) 85%, var(--paper)); }
-.rv .chip.solid:disabled { background: transparent; color: var(--ink-3); box-shadow: inset 0 0 0 1px var(--line); opacity: 1; }
+.rv .chip.solid:disabled { background: var(--fill); color: var(--ink-3); opacity: 1; }
 
 /* tooltip: value first, label after */
 .rv-tip { position: fixed; z-index: 60; pointer-events: none; background: var(--raised); box-shadow: var(--edge), 0 14px 30px -12px #00000066; border-radius: 9px; padding: 8px 10px; font-size: 12px; line-height: 1.5; min-width: 130px; max-width: 260px; }
