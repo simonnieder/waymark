@@ -775,5 +775,4 @@ h1 .dim { color: var(--ink-3); }
 .aimtag { display: inline-flex; align-items: center; gap: 6px; min-width: 0; flex: none; max-width: 160px; font-size: 12px; color: var(--ink-3); }
 .aimtag .glyph { flex: none; }
 .aimtag-n { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-.aimtag-none { width: 5px; height: 5px; border-radius: 50%; background: var(--ink-4); flex: none; margin: 0 3px; }
 @media (max-width: 860px) { .aimtag { max-width: 96px; } }

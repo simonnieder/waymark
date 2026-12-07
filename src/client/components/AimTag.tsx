@@ -10,7 +10,7 @@ export function AimTag({ quest, bare = false, size = 11 }: { quest: Quest | null
   const name = quest ? quest.title : NO_AIM
   return (
     <span className="aimtag" data-tip={bare ? name : undefined}>
-      {quest ? <Glyph quest={quest} size={size} /> : <i className="aimtag-none" />}
+      <Glyph quest={quest} size={size} />
       {!bare && <span className="aimtag-n">{name}</span>}
     </span>
   )
