@@ -538,38 +538,35 @@ h1 .dim { color: var(--ink-3); }
 .led.bar .next { animation: breathe 2s var(--ease) infinite; }
 @keyframes breathe { 0%, 100% { opacity: .16; } 50% { opacity: .7; } }
 
-/* The Now line: today's timer as one quiet status row that reads as part of the summary.
-   Glyph, title, dot-matrix readout on the right. Nothing shouts; the S hint shows on hover. */
-.nowline { margin-top: 6px; min-width: 0; font-size: 14.5px; }
-.nowline .nr { display: flex; align-items: center; gap: 10px; min-height: 28px; min-width: 0; }
-.nowline .nic { width: 14px; height: 14px; display: grid; place-items: center; flex: none; color: var(--c); }
-.nowline .nic svg { width: 9px; height: 9px; fill: currentColor; }
-.nowline .nic .pulse { width: 6px; height: 6px; }
-.nowline .nt { letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-.nowline .nt.quiet { color: var(--ink-3); }
-.nowline .nplay { all: unset; box-sizing: border-box; cursor: pointer; display: inline-flex; align-items: center; gap: 10px; min-width: 0; flex: 0 1 auto; padding: 4px 6px 4px 0; border-radius: 6px; color: var(--ink-2); transition: color 150ms var(--ease); }
-.nowline .nplay:hover { color: var(--ink); }
-.nowline .nplay:focus-visible, .nowline .nstop:focus-visible { box-shadow: 0 0 0 1.5px var(--line-lit); }
-.nowline .nkey { flex: none; opacity: 0; transition: opacity 150ms var(--ease); padding: 2px 4px; font-size: 10px; }
-.nowline:hover .nkey, .nowline :focus-visible .nkey { opacity: 1; }
-.nowline .nclock { margin-left: auto; flex: none; color: var(--ink); display: flex; align-items: center; }
-.nowline.run .nt { cursor: pointer; color: var(--ink); flex: 0 1 auto; }
-.nowline.run .nt:hover { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line-lit); }
-.nowline .nstop { all: unset; box-sizing: border-box; cursor: pointer; flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 6px 0 6px 6px; margin-left: -2px; border-radius: 6px; }
-.nowline .nstop .stopdot { opacity: .6; transition: opacity 150ms var(--ease); }
-.nowline .nstop:hover .stopdot { opacity: 1; }
-.nowline .nr2 { display: flex; align-items: center; gap: 10px; margin-left: 24px; }
-.nowline .nfb { font-family: var(--mono); font-size: 10.5px; color: var(--ink-3); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-.nowline .led.bar .off { opacity: .12; }
+/* The Now card: today's timer as a filled card (fill only, no border) under the summary.
+   The body opens the task; one big round button starts or stops. The S hint shows on hover. */
+.nowcard { margin-top: 18px; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 12px 12px 12px 18px; border-radius: 14px; background: var(--fill-soft); font-size: 15px; }
+.nowcard.run { background: var(--fill); }
+.nowcard .nbody { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 7px; min-height: 46px; cursor: pointer; outline: none; border-radius: 8px; }
+.nowcard .nbody.quiet { cursor: default; }
+.nowcard .nbody:focus-visible { box-shadow: 0 0 0 1.5px var(--line-lit); }
+.nowcard .nhead { display: flex; align-items: center; gap: 9px; min-width: 0; }
+.nowcard .nq { color: var(--ink-3); letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; transition: color 150ms var(--ease); }
+.nowcard .nt { color: var(--ink); letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.nowcard .pulse { width: 7px; height: 7px; }
+.nowcard.run .nbody:hover .nt { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line-lit); }
+.nowcard.idle .nbody:not(.quiet):hover .nq { color: var(--ink-2); }
+.nowcard .nread { display: flex; align-items: center; gap: 14px; min-width: 0; color: var(--ink); }
+.nowcard .nest { display: inline-flex; align-items: center; gap: 10px; min-width: 0; }
+.nowcard .nfb { font-family: var(--mono); font-size: 10.5px; color: var(--ink-3); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.nowcard .led.bar .off { opacity: .12; }
 /* Small dots read fainter than big ones: the idle readout is dim, but legible. */
-.nowline .led.clock.idle { color: var(--ink-2); }
-.nowline .led.clock.idle .off { opacity: .06; }
-@media (hover: none) { .nowline .nkey { display: none; } }
-/* Touch: 44pt targets come from padding, not from a bigger look. */
-@media (pointer: coarse) {
-  .nowline .nplay, .nowline .nstop { padding-block: 12px; margin-block: -8px; }
-  .nowline .nstop { padding-inline: 14px 6px; margin-right: -6px; }
-}
+.nowcard .led.clock.idle { color: var(--ink-3); }
+.nowcard .led.clock.idle .off { opacity: .05; }
+.nowcard .nkey { flex: none; opacity: 0; transition: opacity 150ms var(--ease); padding: 2px 4px; font-size: 10px; }
+.nowcard:hover .nkey, .nowcard:focus-within .nkey { opacity: 1; }
+.nowcard .nbig { all: unset; box-sizing: border-box; cursor: pointer; flex: none; width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center;
+  color: var(--c); background: color-mix(in oklab, var(--c) 16%, transparent); transition: background 150ms var(--ease), transform 150ms var(--ease); }
+.nowcard .nbig svg { width: 20px; height: 20px; fill: currentColor; }
+.nowcard .nbig:hover { background: color-mix(in oklab, var(--c) 26%, transparent); }
+.nowcard .nbig:active { transform: scale(.94); }
+.nowcard .nbig:focus-visible { box-shadow: 0 0 0 2px var(--line-lit); }
+@media (hover: none) { .nowcard .nkey { display: none; } }
 .stopdot { width: 7px; height: 7px; border-radius: 2px; background: var(--fail); display: block; }
 
 .ghostwrap .meta { display: flex; gap: 14px; margin: 8px 11px 0; font-size: 12px; color: var(--ink-3); min-width: 0; }

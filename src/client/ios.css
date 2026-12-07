@@ -69,9 +69,9 @@ html.ios-pwa.kb .qsug { top: auto; bottom: calc(100% + 4px); }
   /* Only one aim today: the filter has nothing to choose between. */
   .afilter.few { display: none; }
   .afilter { margin-top: 14px; }
-  /* Now line: same quiet row as desktop, at the summary's size; the timer key is desktop-only. */
-  .nowline { font-size: 14px; }
-  .nowline .nkey { display: none; }
+  /* Now card: same card as desktop (the big button is a 46pt target); the timer key is desktop-only. */
+  .nowcard { margin-top: 14px; padding-left: 16px; }
+  .nowcard .nkey { display: none; }
   .lbl { margin-top: 20px; margin-bottom: 6px; }
   /* Rows: swipe for delete, the detail sheet for moving; play stays. */
   .row .mv { display: none; }

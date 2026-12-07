@@ -1,4 +1,4 @@
-import type { CSSProperties } from "react"
+import type { CSSProperties, KeyboardEvent } from "react"
 import type { Task, Workspace } from "../../shared/domain.ts"
 import { useNow } from "../hooks/useNow.ts"
 import { toggleTimer } from "../lib/actions.ts"
@@ -7,18 +7,37 @@ import { dayBounds, lastEnded, msBetween, type QuestMap, taskLoggedMs } from "..
 import { dur } from "../lib/format.ts"
 import { NO_AIM } from "../words.ts"
 import { DotBar, DotClock, DotIdle } from "./DotClock.tsx"
-import { I } from "./TaskRow.tsx"
 
 /** Dots in the progress row toward an estimate. */
 const BAR_DOTS = 24
-/** Dot pitch for the inline readouts: 7 rows come to about the cap height of the summary text. */
-const PITCH = 1.5
+/** Dot pitch for the running clock (7 rows, about 17px tall). */
+const CLOCK_PITCH = 2.5
+/** Dot pitch for the dim idle counter. */
+const IDLE_PITCH = 1.5
+
+const PLAY = (
+  <svg viewBox="0 0 20 20" aria-hidden>
+    <path d="M7 4.6v10.8c0 .8.9 1.3 1.6.8l8-5.4a1 1 0 0 0 0-1.6l-8-5.4C7.9 3.3 7 3.8 7 4.6z" />
+  </svg>
+)
+const STOP = (
+  <svg viewBox="0 0 20 20" aria-hidden>
+    <rect x="5" y="5" width="10" height="10" rx="2" />
+  </svg>
+)
+
+/** Enter/Space on the card body opens the task, like a click. */
+const activate = (open: () => void) => (e: KeyboardEvent) => {
+  if (e.target !== e.currentTarget || (e.key !== "Enter" && e.key !== " ")) return
+  e.preventDefault()
+  open()
+}
 
 /**
- * Today's timer as one quiet status row under the day summary: a small glyph, the task, and a
- * dot-matrix readout on the right. Idle: a play glyph and the suggested next task, with a dim
- * counter of time since the last block ended. Running: a pulsing aim dot, the task, a lit clock
- * and a small stop control; a thin progress row only when the task has an estimate.
+ * Today's timer as a filled card under the day summary. The body opens the task; one big round
+ * button on the right starts or stops. Idle: 'Start "task"?' with a dim dot-matrix counter of time
+ * since the last block ended (only once something was logged today). Running: aim dot and title,
+ * the lit clock, and estimate dots only when the task has an estimate.
  */
 export function NowLine({ ws, quests, next, today }: { ws: Workspace; quests: QuestMap; next: Task | undefined; today: string }) {
   const timer = ws.timer
@@ -36,32 +55,31 @@ export function NowLine({ ws, quests, next, today }: { ws: Workspace; quests: Qu
     )
     const total = taskLoggedMs(ws.entries, t.id) + elapsed
     const est = t.durationMinutes
+    const open = () => openDetail(t.id)
     return (
-      <div className="nowline run rise" style={{ "--c": q?.color ?? "var(--ok)" } as CSSProperties} aria-label="Running timer">
-        <div className="nr">
-          <span className="nic" title={q ? q.title : NO_AIM}>
-            <span className="pulse" />
-          </span>
-          <span className="nt" role="button" tabIndex={0} title="Open details" onClick={() => openDetail(t.id)}>
-            {t.title}
-          </span>
-          <span className="nclock" title={`${dur(total)} on this task in total`}>
-            <DotClock ms={elapsed} pitch={PITCH} />
-          </span>
-          <button className="nstop" onClick={() => void toggleTimer(t.id)} title="Stop the timer (S)" aria-label="Stop">
-            <i className="stopdot" />
-            <kbd className="nkey">S</kbd>
-          </button>
-        </div>
-        {est !== null && (
-          <div className="nr2" title={`Estimate ${dur(est * 60000)}`}>
-            <DotBar frac={total / (est * 60000)} n={BAR_DOTS} pitch={PITCH * 2} />
-            <span className="nfb">
-              {dur(total)} of {dur(est * 60000)}
-              {earlier >= 60000 && ` · +${dur(earlier)} earlier today`}
-            </span>
+      <div className="nowcard run rise" style={{ "--c": q?.color ?? "var(--ok)" } as CSSProperties} aria-label="Running timer">
+        <div className="nbody" role="button" tabIndex={0} title="Open details" onClick={open} onKeyDown={activate(open)}>
+          <div className="nhead">
+            <span className="pulse" title={q ? q.title : NO_AIM} />
+            <span className="nt">{t.title}</span>
           </div>
-        )}
+          <div className="nread" title={`${dur(total)} on this task in total`}>
+            <DotClock ms={elapsed} pitch={CLOCK_PITCH} />
+            {est !== null && (
+              <span className="nest" title={`Estimate ${dur(est * 60000)}`}>
+                <DotBar frac={total / (est * 60000)} n={BAR_DOTS} pitch={CLOCK_PITCH * 1.2} />
+                <span className="nfb">
+                  {dur(total)} of {dur(est * 60000)}
+                  {earlier >= 60000 && ` · +${dur(earlier)} earlier`}
+                </span>
+              </span>
+            )}
+          </div>
+        </div>
+        <kbd className="nkey">S</kbd>
+        <button className="nbig" onClick={() => void toggleTimer(t.id)} title="Stop the timer (S)" aria-label="Stop the timer">
+          {STOP}
+        </button>
       </div>
     )
   }
@@ -72,24 +90,39 @@ export function NowLine({ ws, quests, next, today }: { ws: Workspace; quests: Qu
   const nq = next ? quests.get(next.questId ?? "") : undefined
   // Only worth saying when it isn't the task offered right here.
   const lastHint = last && (!next || last.taskId !== next.id) ? `Last: ${lastTitle}` : undefined
-  return (
-    <div className="nowline idle rise" style={{ "--c": nq?.color ?? "var(--ink-3)" } as CSSProperties}>
-      <div className="nr" title={lastHint}>
-        {next ? (
-          <button className="nplay" onClick={() => void toggleTimer(next.id)} title={`Start the timer (S)${nq ? ` · ${nq.title}` : ""}`}>
-            <span className="nic">{I.play}</span>
-            <span className="nt">{next.title}</span>
-            <kbd className="nkey">S</kbd>
-          </button>
-        ) : (
-          <span className="nt quiet">Nothing up next</span>
-        )}
-        {last && (
-          <span className="nclock">
-            <DotIdle ms={now - last.end} pitch={PITCH} label={`Idle ${dur(now - last.end)}${lastHint ? `, last: ${lastTitle}` : ""}`} />
-          </span>
-        )}
+  const idle = last && (
+    <div className="nread">
+      <DotIdle ms={now - last.end} pitch={IDLE_PITCH} label={`Idle ${dur(now - last.end)}${lastHint ? `, last: ${lastTitle}` : ""}`} />
+    </div>
+  )
+
+  if (!next)
+    return (
+      <div className="nowcard idle rise">
+        <div className="nbody quiet" title={lastHint}>
+          <div className="nhead">
+            <span className="nq">Nothing up next</span>
+          </div>
+          {idle}
+        </div>
       </div>
+    )
+
+  const open = () => openDetail(next.id)
+  return (
+    <div className="nowcard idle rise" style={{ "--c": nq?.color ?? "var(--ink-2)" } as CSSProperties}>
+      <div className="nbody" role="button" tabIndex={0} title={lastHint ?? "Open details"} onClick={open} onKeyDown={activate(open)}>
+        <div className="nhead">
+          <span className="nq">
+            Start “<span className="nt">{next.title}</span>”?
+          </span>
+        </div>
+        {idle}
+      </div>
+      <kbd className="nkey">S</kbd>
+      <button className="nbig" onClick={() => void toggleTimer(next.id)} title={`Start the timer (S)${nq ? ` · ${nq.title}` : ""}`} aria-label={`Start ${next.title}`}>
+        {PLAY}
+      </button>
     </div>
   )
 }
