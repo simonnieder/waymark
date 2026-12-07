@@ -144,14 +144,18 @@ export function DayCalendar({ ws, quests, entries, now, today }: Props) {
   }, [day])
 
   // Zooming keeps the minute in the middle of the view where it was.
+  // The scroll offset is remembered from scroll events: by the time this runs, a shorter grid
+  // (zooming out) has already clamped scrollTop.
   const pxRef = useRef(PX)
+  const topRef = useRef(0)
   useLayoutEffect(() => {
     const el = scrollRef.current
     const prev = pxRef.current
     pxRef.current = PX
     if (!el || prev === PX) return
     const mid = el.clientHeight / 2
-    el.scrollTop = Math.max(0, ((el.scrollTop + mid - 8) / prev) * PX + 8 - mid)
+    el.scrollTop = Math.max(0, ((topRef.current + mid - 8) / prev) * PX + 8 - mid)
+    topRef.current = el.scrollTop
   }, [PX])
 
   const minuteAt = (clientY: number) => {
@@ -347,7 +351,7 @@ export function DayCalendar({ ws, quests, entries, now, today }: Props) {
         </span>
         <PhoneTools />
       </div>
-      <div className="cal-scroll scroll" ref={scrollRef}>
+      <div className="cal-scroll scroll" ref={scrollRef} onScroll={(e) => (topRef.current = e.currentTarget.scrollTop)}>
         <div className="cal-grid" style={{ height }}>
           {hours.map((h) => (
             <div key={h} className="cal-hour" style={{ top: y(h * 60) }}>
