@@ -122,12 +122,21 @@ export function planImport(
   return plan
 }
 
-/** A gap shorter than this between blocks is closed: the new timer starts where the last block ended. */
+/** A gap shorter than this between blocks is closed. */
 export const SNAP_GAP_MS = 60_000
 
-/** Where a timer started at `now` begins: `now`, or the end of a block that finished under a minute ago. */
-export function snapStart(entries: ReadonlyArray<{ readonly end: number }>, now: number): number {
-  let latest = -Infinity
-  for (const e of entries) if (e.end <= now && e.end > latest) latest = e.end
-  return now - latest < SNAP_GAP_MS ? latest : now
+/**
+ * Where a timer for `taskId` started at `now` begins. If a block ended under a minute ago, the
+ * new one connects to it: the same task continues that block (it is dropped and the timer takes
+ * its start), another task starts where it ended.
+ */
+export function timerStart(
+  entries: ReadonlyArray<{ readonly id: string; readonly taskId: string | null; readonly start: number; readonly end: number }>,
+  taskId: string,
+  now: number,
+): { start: number; continues?: string } {
+  let last: (typeof entries)[number] | undefined
+  for (const e of entries) if (e.end <= now && (!last || e.end > last.end)) last = e
+  if (!last || now - last.end >= SNAP_GAP_MS) return { start: now }
+  return last.taskId === taskId ? { start: last.start, continues: last.id } : { start: last.end }
 }

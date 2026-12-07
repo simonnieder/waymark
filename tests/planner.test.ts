@@ -70,6 +70,7 @@ test("timer: start/stop logs entries with the task's quest; short runs dropped; 
       assert.equal(w.timer, null)
       assert.equal((yield* Effect.flip(exec({ _tag: "StopTimer" })))._tag, "NoTimerRunning")
 
+      yield* TestClock.adjust("2 minutes") // past the one-minute join window: a separate block
       yield* exec({ _tag: "StartTimer", taskId: a })
       yield* TestClock.adjust("5 minutes")
       yield* exec({ _tag: "SetTaskDone", id: a, done: true })
@@ -80,7 +81,7 @@ test("timer: start/stop logs entries with the task's quest; short runs dropped; 
     }),
   ))
 
-test("timer: starting within a minute of the last block starts where it ended", () =>
+test("timer: within a minute, the same task continues its block and another task starts where it ended", () =>
   withPlanner(
     Effect.gen(function* () {
       const a = yield* addTask("A")
@@ -90,15 +91,19 @@ test("timer: starting within a minute of the last block starts where it ended", 
       yield* exec({ _tag: "StopTimer" })
       const firstEnd = (yield* ws).entries[0].end
 
-      yield* TestClock.adjust("45 seconds") // short break: same task picks up where it stopped
+      const firstStart = (yield* ws).entries[0].start
+      yield* TestClock.adjust("45 seconds") // short break: same task continues the block
       yield* exec({ _tag: "StartTimer", taskId: a })
-      assert.equal((yield* ws).timer?.start, firstEnd)
+      let w = yield* ws
+      assert.equal(w.timer?.start, firstStart)
+      assert.equal(w.entries.length, 0)
       yield* TestClock.adjust("10 minutes")
       yield* exec({ _tag: "StopTimer" })
-      let w = yield* ws
-      assert.equal(w.entries.length, 2)
-      assert.equal(w.entries[1].start, firstEnd)
-      const secondEnd = w.entries[1].end
+      w = yield* ws
+      assert.equal(w.entries.length, 1)
+      assert.equal(w.entries[0].start, firstStart)
+      assert.ok(w.entries[0].end > firstEnd)
+      const secondEnd = w.entries[0].end
 
       yield* TestClock.adjust("50 seconds") // another task, still within a minute: adjacent
       yield* exec({ _tag: "StartTimer", taskId: b })
@@ -109,7 +114,9 @@ test("timer: starting within a minute of the last block starts where it ended", 
       yield* TestClock.adjust("2 minutes") // a real break stays a gap
       yield* exec({ _tag: "StartTimer", taskId: a })
       w = yield* ws
-      assert.equal(w.timer?.start, w.entries[2].end + 2 * MIN)
+      assert.equal(w.entries.length, 2)
+      assert.equal(w.entries[1].start, secondEnd)
+      assert.equal(w.timer?.start, w.entries[1].end + 2 * MIN)
     }),
   ))
 
