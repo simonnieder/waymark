@@ -42,7 +42,15 @@ function resolve(x: number, y: number, id: string, held: string | null = null, g
     if (target && x >= r.left && x <= r.right && y >= r.top - gap && y <= r.top + r.height / 2) return { key: held!, target }
   }
   let el = document.elementFromPoint(x, y)?.closest<HTMLElement>("[data-drop]") ?? null
-  if (el?.matches(".row")) {
+  // Beside the rows (a finger off to the side, or in the list's padding): pick the slot by height alone.
+  if (el && !el.matches(".row")) {
+    const rows = [...el.querySelectorAll<HTMLElement>(":scope .row[data-drop]")].filter((n) => n.closest("[data-drop]:not(.row)") === el && !n.matches(".dragging"))
+    const pick = rows.find((n) => {
+      const r = n.getBoundingClientRect()
+      return y <= r.top + r.height / 2
+    })
+    if (pick) el = pick
+  } else if (el?.matches(".row")) {
     const r = el.getBoundingClientRect()
     if (y > r.top + r.height / 2) {
       let n = el.nextElementSibling
@@ -129,7 +137,9 @@ export function beginTouchDrag(row: HTMLElement, id: string, at: Point) {
 export function moveTouchDrag(at: Point) {
   if (!live) return
   live.at = at
-  live.ghost.style.left = `${at.clientX - live.dx}px`
+  // Kept on screen: a finger near the edge would otherwise push the row half out of view.
+  const w = live.ghost.offsetWidth
+  live.ghost.style.left = `${Math.max(0, Math.min(window.innerWidth - w, at.clientX - live.dx))}px`
   live.ghost.style.top = `${at.clientY - live.dy}px`
 }
 
