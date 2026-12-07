@@ -177,6 +177,22 @@ kbd { font: 400 11px/1 var(--mono); color: var(--ink-2); padding: 3px 5px; borde
 .add.open { z-index: 6; }
 .qchips { display: flex; gap: 5px; flex: none; max-width: 55%; overflow: hidden; }
 .qchip { display: inline-flex; align-items: center; gap: 5px; height: 20px; padding: 0 7px; border-radius: 999px; font-size: 11.5px; color: var(--ink-2); background: var(--fill); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 160px; }
+/* Touch: parsed chips are buttons that clear themselves, and a chip row under the field sets aim, day
+   and time without the symbols keyboard. Fill, not borders; small text; aims by their colour dot. */
+.qchip.x { border: 0; margin: 0; font-family: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; gap: 4px; padding-right: 5px; }
+.qchip.x.mono { font-family: var(--mono); }
+.qchip .qx { color: var(--ink-3); font-size: 13px; line-height: 1; }
+.qtray { display: flex; flex-direction: column; gap: 4px; padding: 5px 0 8px; animation: popin 140ms var(--ease-out); }
+.qtray .trow { display: flex; align-items: center; gap: 5px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; padding: 0 11px; }
+.qtray .trow::-webkit-scrollbar { display: none; }
+.qtray .tl { flex: none; width: 34px; font-size: 11px; color: var(--ink-3); }
+.tchip { all: unset; box-sizing: border-box; flex: none; display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border-radius: 999px;
+  font-size: 12.5px; color: var(--ink-2); background: var(--fill-soft); white-space: nowrap; cursor: pointer; user-select: none; -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent; transition: background 120ms var(--ease), color 120ms var(--ease); }
+.tchip.mono { font-family: var(--mono); font-size: 12px; }
+.tchip:active { background: var(--fill-hover); }
+.tchip.on { color: var(--ink); background: var(--fill-on); }
+.tchip .tdot { width: 7px; height: 7px; border-radius: 50%; flex: none; }
 .qsug { position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 20; background: var(--raised); box-shadow: var(--edge), 0 16px 32px -14px #00000066; border-radius: 10px; padding: 5px; display: flex; flex-direction: column; animation: popin 140ms var(--ease-out); max-height: 300px; overflow-y: auto; }
 .qsug button { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 9px; padding: 7px 8px; border-radius: 6px; font-size: 13px; color: var(--ink-2); cursor: pointer; }
 .qsug button.hi { background: color-mix(in oklab, var(--ink) 7%, transparent); color: var(--ink); }

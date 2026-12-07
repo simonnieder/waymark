@@ -1,11 +1,12 @@
-import type { Quest } from "../../shared/domain.ts"
+import type { Quest, Task } from "../../shared/domain.ts"
 import { addDays, toDay, weekdayIndex } from "../../shared/dates.ts"
 
 const WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
 
 export interface Parsed {
   title: string
-  questId?: string
+  /** null: explicitly no aim ("Other"), only ever from an override. */
+  questId?: string | null
   day?: string | null
   /** `~45m`: the estimate in minutes. */
   estimate?: number
@@ -66,29 +67,114 @@ export function matchAim(word: string, quests: readonly Quest[]): Quest | undefi
   return hits.length === 1 ? hits[0] : undefined
 }
 
-/** Parse trailing `#quest`, `@day` and `~estimate` tokens off a quick-add title. */
-export function parseQuickAdd(input: string, quests: readonly Quest[], today = toDay()): Parsed {
-  let title = input.trim()
+/** What a token or a picked chip sets. */
+export type TokenKind = "aim" | "day" | "estimate"
+
+/**
+ * Values picked outside the text (the touch chip row). Each one that is not undefined wins over a
+ * typed token of the same kind. `questId: null` is "Other" (no aim), `day: null` is later.
+ */
+export interface Overrides {
+  questId?: string | null
+  day?: string | null
+  estimate?: number
+}
+
+interface Token {
+  kind: TokenKind
+  /** Span in the trimmed input. */
+  from: number
+  to: number
+}
+
+/** Reads the trailing tokens: the parsed values, the title left over, and where each token sat. */
+function scan(input: string, quests: readonly Quest[], today: string): { parsed: Parsed; tokens: Token[]; text: string } {
+  const text = input.trim()
+  let title = text
   const out: Parsed = { title }
+  const tokens: Token[] = []
   for (let i = 0; i < 4; i++) {
     const m = title.match(/\s(#|@|~)([^\s#@~]+)$/) ?? title.match(/^(#|@|~)([^\s#@~]+)$/)
     if (!m) break
     const [whole, sigil, word] = m
+    let kind: TokenKind
     if (sigil === "#") {
       const q = matchAim(word, quests)
       if (!q || out.questId) break
       out.questId = q.id
+      kind = "aim"
     } else if (sigil === "~") {
       const e = parseEstimate(word)
       if (e === undefined || out.estimate !== undefined) break
       out.estimate = e
+      kind = "estimate"
     } else {
       const d = parseDayToken(word, today)
       if (d === undefined || out.day !== undefined) break
       out.day = d
+      kind = "day"
     }
+    tokens.push({ kind, from: title.length - whole.length, to: title.length })
     title = title.slice(0, title.length - whole.length).trim()
   }
   out.title = title
+  return { parsed: out, tokens, text }
+}
+
+/**
+ * Parse trailing `#quest`, `@day` and `~estimate` tokens off a quick-add title, then apply any
+ * picked overrides on top. Both the typed tokens and the touch chips end up here.
+ */
+export function parseQuickAdd(input: string, quests: readonly Quest[], today = toDay(), overrides: Overrides = {}): Parsed {
+  const out = scan(input, quests, today).parsed
+  if (overrides.questId !== undefined) out.questId = overrides.questId
+  if (overrides.day !== undefined) out.day = overrides.day
+  if (overrides.estimate !== undefined) out.estimate = overrides.estimate
   return out
+}
+
+/** Which kinds the typed text (not the overrides) sets. */
+export function typedKinds(input: string, quests: readonly Quest[], today = toDay()): Set<TokenKind> {
+  return new Set(scan(input, quests, today).tokens.map((t) => t.kind))
+}
+
+/**
+ * The input without its typed token of this kind, so a picked chip or a cleared one does not
+ * leave a stale `#aim` behind. Returns the input unchanged when there is no such token.
+ */
+export function dropToken(input: string, kind: TokenKind, quests: readonly Quest[], today = toDay()): string {
+  const { tokens, text } = scan(input, quests, today)
+  const t = tokens.find((x) => x.kind === kind)
+  if (!t) return input
+  return `${text.slice(0, t.from)}${text.slice(t.to)}`.replace(/\s+$/, "")
+}
+
+/** Overrides with the one for this kind removed. */
+export function clearOverride(o: Overrides, kind: TokenKind): Overrides {
+  const next = { ...o }
+  if (kind === "aim") delete next.questId
+  else if (kind === "day") delete next.day
+  else delete next.estimate
+  return next
+}
+
+/**
+ * Active aims for the chip row: most used lately first (tasks created in the last `days`, the most
+ * recent breaking ties), then the rest in their own order.
+ */
+export function rankAims(quests: readonly Quest[], tasks: readonly Pick<Task, "questId" | "createdAt">[], now = Date.now(), days = 21): Quest[] {
+  const since = now - days * 86400000
+  const use = new Map<string, { n: number; last: number }>()
+  for (const t of tasks) {
+    if (!t.questId) continue
+    const u = use.get(t.questId) ?? { n: 0, last: 0 }
+    if (t.createdAt >= since) u.n++
+    u.last = Math.max(u.last, t.createdAt)
+    use.set(t.questId, u)
+  }
+  return quests
+    .filter((q) => q.status === "active")
+    .map((q, i) => ({ q, i, u: use.get(q.id) ?? { n: 0, last: 0 } }))
+    .sort((a, b) => b.u.n - a.u.n || (b.u.n > 0 ? b.u.last - a.u.last : 0) || a.q.order - b.q.order || a.i - b.i)
+    .map((x) => x.q)
 }

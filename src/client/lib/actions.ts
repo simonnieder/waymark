@@ -2,7 +2,7 @@ import { addDays, formatDuration, relativeDay, toDay } from "../../shared/dates.
 import type { Task, Workspace } from "../../shared/domain.ts"
 import { data, send, undo } from "../api.ts"
 import { toast } from "../ui.ts"
-import { parseQuickAdd } from "./quickAdd.ts"
+import { type Overrides, parseQuickAdd } from "./quickAdd.ts"
 import { deletedMessage } from "./swipe.ts"
 import { askDeleteScope, patchView, view as vstate } from "../state.ts"
 
@@ -110,9 +110,9 @@ export async function editTask(id: string, input: string) {
   const today = toDay()
   const p = parseQuickAdd(input, w.quests.filter((q) => q.status === "active"), today)
   const title = p.title || t.title
-  const patch: { title?: string; questId?: string } = {}
+  const patch: { title?: string; questId?: string | null } = {}
   if (title !== t.title) patch.title = title
-  if (p.questId && p.questId !== t.questId) patch.questId = p.questId
+  if (p.questId !== undefined && p.questId !== t.questId) patch.questId = p.questId
   if (Object.keys(patch).length) await send({ _tag: "UpdateTask", id, ...patch })
   if (p.day !== undefined && p.day !== t.day) await moveTask(id, p.day !== null && p.day < today ? today : p.day)
 }
@@ -125,21 +125,25 @@ export async function setTaskAim(id: string, questId: string | null) {
 
 /**
  * Quick-add. `target` is the list the input belongs to: a day, or later (null)
- * for an aim. Trailing `#aim` and `@day` tokens override it.
+ * for an aim. Trailing `#aim` and `@day` tokens, and chips picked on touch (`overrides`), override it.
  */
-export async function quickAdd(input: string, target: { day: string | null; questId?: string | null }): Promise<Task["id"] | null> {
+export async function quickAdd(
+  input: string,
+  target: { day: string | null; questId?: string | null },
+  overrides: Overrides = {},
+): Promise<Task["id"] | null> {
   const w = ws()
   if (!w) return null
   const today = toDay()
   const active = w.quests.filter((q) => q.status === "active")
-  const p = parseQuickAdd(input, active, today)
+  const p = parseQuickAdd(input, active, today, overrides)
   if (!p.title) return null
   let day = p.day !== undefined ? p.day : target.day
   if (day !== null && day < today) day = today
-  const questId = p.questId ?? target.questId ?? null
+  const questId = p.questId !== undefined ? p.questId : (target.questId ?? null)
   const r = await send({ _tag: "AddTask", title: p.title, day, questId, ...(p.estimate !== undefined ? { durationMinutes: p.estimate } : {}) })
   if (!r.ok) return null
-  const off = day !== target.day || (p.questId && p.questId !== target.questId)
+  const off = day !== target.day || (p.questId !== undefined && p.questId !== (target.questId ?? null))
   if (off) {
     const aim = questId ? w.quests.find((q) => q.id === questId)?.title : null
     // No undo prompt: the task left the list on screen, so this only says where it went.

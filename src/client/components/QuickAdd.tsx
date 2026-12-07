@@ -1,14 +1,36 @@
-import { type ChangeEvent, type KeyboardEvent as ReactKeyboardEvent, type RefObject, type SyntheticEvent, useEffect, useMemo, useRef, useState } from "react"
+import {
+  type ChangeEvent,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type ReactNode,
+  type RefObject,
+  type SyntheticEvent,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react"
 import { addDays, label, relativeDay, toDay, weekdayIndex } from "../../shared/dates.ts"
 import type { Quest } from "../../shared/domain.ts"
 import { data, send } from "../api.ts"
 import { quickAdd } from "../lib/actions.ts"
 import { dur } from "../lib/format.ts"
 import { useStore } from "../lib/createStore.ts"
-import { estimateLabel, parseEstimate, parseQuickAdd } from "../lib/quickAdd.ts"
+import {
+  type Overrides,
+  type Parsed,
+  type TokenKind,
+  clearOverride,
+  dropToken,
+  estimateLabel,
+  parseEstimate,
+  parseQuickAdd,
+  rankAims,
+  typedKinds,
+} from "../lib/quickAdd.ts"
 import { patchView } from "../state.ts"
 import { registerQuickAdd } from "../ui.ts"
-import { AIM } from "../words.ts"
+import { AIM, cap, NO_AIM } from "../words.ts"
 import { Glyph } from "./Glyph.tsx"
 import { I } from "./TaskRow.tsx"
 
@@ -74,12 +96,31 @@ function activeToken(value: string, caret: number) {
   return { sigil: m[2] as "#" | "@" | "~", raw: m[3], query: m[3].toLowerCase(), from: caret - m[3].length - 1, to: caret }
 }
 
+/** Touch layout: a phone-width window or a finger for a pointer, where `#`, `@` and `~` are a keyboard layer away. */
+const touchQuery = typeof window !== "undefined" ? window.matchMedia("(max-width: 700px), (pointer: coarse)") : null
+export const useTouch = () =>
+  useSyncExternalStore(
+    (cb) => {
+      touchQuery?.addEventListener("change", cb)
+      return () => touchQuery?.removeEventListener("change", cb)
+    },
+    () => !!touchQuery?.matches,
+  )
+
+/** Keeps the input focused (and the keyboard up) when a chip is tapped. */
+const keepFocus = (e: { preventDefault: () => void }) => e.preventDefault()
+
 /**
  * The `#aim` / `@day` machinery shared by quick add and the task title editor: caret
  * tracking, the suggestion list (with an explicit "Create aim" row), and parsed chips.
+ * With `tray`, touch screens also get a chip row to pick the aim, day and estimate without typing
+ * a sigil; those picks are `overrides` and merge with typed tokens in `parseQuickAdd`.
  */
-export function useTagField(ref: RefObject<HTMLInputElement | null>, initial = "") {
+export function useTagField(ref: RefObject<HTMLInputElement | null>, initial = "", opts: { tray?: boolean } = {}) {
   const ws = useStore(data, (s) => s.view)
+  const touch = useTouch()
+  const trayOn = !!opts.tray && touch
+  const [overrides, setOverrides] = useState<Overrides>({})
   const [value, setValue] = useState(initial)
   const [caret, setCaret] = useState(initial.length)
   const [hi, setHi] = useState(0)
@@ -103,8 +144,10 @@ export function useTagField(ref: RefObject<HTMLInputElement | null>, initial = "
     return dayOptions(today).filter((o) => !tok.query || o.insert.startsWith(tok.query) || o.label.toLowerCase().startsWith(tok.query))
   }, [tok?.sigil, tok?.query, tok?.raw, quests, today])
   const open = !!tok && !closed && options.length > 0
-  const parsed = useMemo(() => parseQuickAdd(value, quests, today), [value, quests, today])
+  const parsed = useMemo(() => parseQuickAdd(value, quests, today, overrides), [value, quests, today, overrides])
   const chipQuest = parsed.questId ? quests.find((q) => q.id === parsed.questId) : undefined
+  const ranked = useMemo(() => (trayOn ? rankAims(quests, ws?.tasks ?? []) : quests), [trayOn, quests, ws?.tasks])
+  const hasOverrides = Object.keys(overrides).length > 0
 
   const sync = (el: HTMLInputElement) => {
     setValue(el.value)
@@ -113,6 +156,31 @@ export function useTagField(ref: RefObject<HTMLInputElement | null>, initial = "
   const reset = () => {
     setValue("")
     setCaret(0)
+    setOverrides({})
+  }
+  /** Drops a typed token of this kind from the field, so the text never disagrees with a pick. */
+  const dropTyped = (kind: TokenKind) => {
+    const el = ref.current
+    if (!el) return
+    const next = dropToken(el.value, kind, quests, today)
+    if (next === el.value) return
+    el.value = next
+    sync(el)
+  }
+  /** Picks (or, with `undefined`, clears) a value from the tray. Keeps the field focused. */
+  const setPick = (kind: TokenKind, v: string | null | number | undefined) => {
+    dropTyped(kind)
+    setOverrides((o) => {
+      const rest = clearOverride(o, kind)
+      if (v === undefined) return rest
+      if (kind === "aim") return { ...rest, questId: v as string | null }
+      if (kind === "day") return { ...rest, day: v as string | null }
+      return { ...rest, estimate: v as number }
+    })
+    setClosed(true)
+    const el = ref.current
+    // Fallback for a browser that blurred on the tap anyway: focus() inside the tap keeps the keyboard up.
+    if (el && document.activeElement !== el) el.focus({ preventScroll: true })
   }
   async function pick(o: Option) {
     const el = ref.current
@@ -163,25 +231,60 @@ export function useTagField(ref: RefObject<HTMLInputElement | null>, initial = "
       sync(e.currentTarget)
       setClosed(false)
       setHi(0)
+      // The last word wins: a token typed now replaces an earlier pick of the same kind.
+      if (hasOverrides) {
+        const typed = typedKinds(e.currentTarget.value, quests, today)
+        if (typed.size) setOverrides((o) => [...typed].reduce(clearOverride, o))
+      }
     },
     onSelect: (e: SyntheticEvent<HTMLInputElement>) => setCaret(e.currentTarget.selectionStart ?? 0),
     onFocus: () => (initial === "" || value !== initial) && setClosed(false),
   }
   const closeSoon = () => window.setTimeout(() => setClosed(true), 120)
 
+  /** On touch with the tray, each parsed chip is a button with an × that clears it. */
+  const chip = (kind: TokenKind, body: ReactNode, cls = "") =>
+    trayOn ? (
+      <button
+        key={kind}
+        type="button"
+        className={`qchip x${cls ? ` ${cls}` : ""}`}
+        tabIndex={-1}
+        aria-label={`Clear ${kind === "aim" ? AIM.one : kind}`}
+        onPointerDown={keepFocus}
+        onMouseDown={keepFocus}
+        onClick={() => setPick(kind, undefined)}
+      >
+        {body}
+        <span className="qx" aria-hidden="true">
+          ×
+        </span>
+      </button>
+    ) : (
+      <span key={kind} className={`qchip${cls ? ` ${cls}` : ""}`}>
+        {body}
+      </span>
+    )
+
   const chips =
-    chipQuest || parsed.day !== undefined || parsed.estimate !== undefined ? (
+    chipQuest || parsed.questId === null || parsed.day !== undefined || parsed.estimate !== undefined ? (
       <span className="qchips" aria-label="Parsed">
-        {chipQuest && (
-          <span className="qchip">
-            <Glyph quest={chipQuest} size={9} />
-            {chipQuest.title}
-          </span>
-        )}
-        {parsed.day !== undefined && <span className="qchip">{parsed.day === null ? "Later" : relativeDay(parsed.day, today)}</span>}
-        {parsed.estimate !== undefined && <span className="qchip mono">~{estimateLabel(parsed.estimate)}</span>}
+        {chipQuest &&
+          chip(
+            "aim",
+            <>
+              <Glyph quest={chipQuest} size={9} />
+              {chipQuest.title}
+            </>,
+          )}
+        {parsed.questId === null && chip("aim", NO_AIM)}
+        {parsed.day !== undefined && chip("day", parsed.day === null ? "Later" : relativeDay(parsed.day, today))}
+        {parsed.estimate !== undefined && chip("estimate", `~${estimateLabel(parsed.estimate)}`, "mono")}
       </span>
     ) : null
+
+  /** The touch chip row: aims (most used first), days, estimates. Tapping the picked one clears it. */
+  const tray = trayOn ? <Tray quests={ranked} today={today} parsed={parsed} onPick={(kind, v, on) => setPick(kind, on ? undefined : v)} /> : null
 
   const list = open ? (
     <div className="qsug" role="listbox">
@@ -207,21 +310,90 @@ export function useTagField(ref: RefObject<HTMLInputElement | null>, initial = "
     </div>
   ) : null
 
-  return { value, open, onKey, inputProps, closeSoon, chips, list, sync, reset, quests }
+  return { value, open, onKey, inputProps, closeSoon, chips, list, sync, reset, quests, overrides, hasOverrides, tray }
 }
 
-/** A one-line add field. Enter adds; `#aim`, `@day` and `~45m` autocomplete and show as chips. */
+const TRAY_ESTIMATES = [15, 30, 45, 60, 120]
+
+function Tray({
+  quests,
+  today,
+  parsed,
+  onPick,
+}: {
+  quests: readonly Quest[]
+  today: string
+  parsed: Parsed
+  onPick: (kind: TokenKind, v: string | null | number, on: boolean) => void
+}) {
+  const days: { key: string; v: string | null; label: string }[] = [
+    { key: "today", v: today, label: "Today" },
+    { key: "tomorrow", v: addDays(today, 1), label: "Tomorrow" },
+  ]
+  for (let n = 2; n <= 7; n++) {
+    const d = addDays(today, n)
+    days.push({ key: d, v: d, label: label.weekdayShort(d) })
+  }
+  days.push({ key: "later", v: null, label: "Later" })
+  const btn = (kind: TokenKind, key: string, v: string | null | number, on: boolean, body: ReactNode, cls = "") => (
+    <button
+      key={key}
+      type="button"
+      className={`tchip${on ? " on" : ""}${cls ? ` ${cls}` : ""}`}
+      tabIndex={-1}
+      aria-pressed={on}
+      onPointerDown={keepFocus}
+      onMouseDown={keepFocus}
+      onClick={() => onPick(kind, v, on)}
+    >
+      {body}
+    </button>
+  )
+  return (
+    <div className="qtray">
+      <div className="trow" role="group" aria-label={cap(AIM.one)}>
+        <span className="tl">{cap(AIM.one)}</span>
+        {quests.map((q) =>
+          btn(
+            "aim",
+            q.id,
+            q.id,
+            parsed.questId === q.id,
+            <>
+              <span className="tdot" style={{ background: q.color }} />
+              {q.title}
+            </>,
+          ),
+        )}
+        {btn("aim", "__none__", null, parsed.questId === null, NO_AIM)}
+      </div>
+      <div className="trow" role="group" aria-label="Day">
+        <span className="tl">Day</span>
+        {days.map((d) => btn("day", d.key, d.v, parsed.day !== undefined && parsed.day === d.v, d.label))}
+      </div>
+      <div className="trow" role="group" aria-label="Estimate">
+        <span className="tl">Time</span>
+        {TRAY_ESTIMATES.map((m) => btn("estimate", `e${m}`, m, parsed.estimate === m, estimateLabel(m), "mono"))}
+      </div>
+    </div>
+  )
+}
+
+/** A one-line add field. Enter adds; `#aim`, `@day` and `~45m` autocomplete and show as chips. On touch, a chip row sets them too. */
 export function QuickAdd({ day, questId, placeholder, shortcut, className = "" }: Props) {
   const ref = useRef<HTMLInputElement>(null)
-  const f = useTagField(ref)
+  const f = useTagField(ref, "", { tray: true })
+  const [focused, setFocused] = useState(false)
+  const blurT = useRef(0)
   useEffect(() => (shortcut && ref.current ? registerQuickAdd(ref.current) : undefined), [shortcut])
 
   async function submit(el: HTMLInputElement) {
     const v = el.value
     if (!v.trim()) return
+    const picked = f.overrides
     el.value = ""
     f.reset()
-    const id = await quickAdd(v, { day, questId })
+    const id = await quickAdd(v, { day, questId }, picked)
     if (id) {
       patchView({ flashId: id })
       window.setTimeout(() => patchView({ flashId: null }), 1700)
@@ -231,23 +403,36 @@ export function QuickAdd({ day, questId, placeholder, shortcut, className = "" }
     }
   }
 
+  // Hidden while the field is empty and unfocused. Blur waits a beat, so a tap that did blur still lands.
+  const showTray = !!f.tray && (focused || !!f.value || f.hasOverrides)
   return (
-    <div className={`add ${className}${f.open ? " open" : ""}`}>
-      <span className="plus">{I.plus}</span>
-      <input
-        ref={ref}
-        placeholder={placeholder}
-        aria-label={placeholder}
-        {...f.inputProps}
-        onBlur={f.closeSoon}
-        onKeyDown={(e) => {
-          if (f.onKey(e)) return
-          if (e.key === "Enter") void submit(e.currentTarget)
-        }}
-      />
-      {f.chips}
-      {shortcut && !f.value && <kbd>N</kbd>}
-      {f.list}
+    <div className="addbox">
+      <div className={`add ${className}${f.open ? " open" : ""}`}>
+        <span className="plus">{I.plus}</span>
+        <input
+          ref={ref}
+          placeholder={placeholder}
+          aria-label={placeholder}
+          {...f.inputProps}
+          onFocus={() => {
+            window.clearTimeout(blurT.current)
+            setFocused(true)
+            f.inputProps.onFocus()
+          }}
+          onBlur={() => {
+            f.closeSoon()
+            blurT.current = window.setTimeout(() => setFocused(false), 200)
+          }}
+          onKeyDown={(e) => {
+            if (f.onKey(e)) return
+            if (e.key === "Enter") void submit(e.currentTarget)
+          }}
+        />
+        {f.chips}
+        {shortcut && !f.value && <kbd>N</kbd>}
+        {f.list}
+      </div>
+      {showTray && f.tray}
     </div>
   )
 }

@@ -91,7 +91,7 @@ export function draftCommands(task: Task, live: TaskFields, edits: TaskEdits, sc
 export function withTitleInput(edits: TaskEdits, input: string, live: TaskFields, quests: readonly Quest[], today: string): TaskEdits {
   const p = parseQuickAdd(input, quests, today)
   const next: TaskEdits = { ...edits, title: p.title || live.title }
-  if (p.questId) next.questId = p.questId
+  if (p.questId !== undefined) next.questId = p.questId
   if (p.estimate !== undefined) next.estimate = p.estimate
   if (p.day !== undefined) next.day = p.day !== null && p.day < today ? today : p.day
   return next
