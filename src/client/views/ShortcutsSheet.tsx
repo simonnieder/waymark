@@ -8,6 +8,7 @@ export const SHORTCUTS: Array<[string, string[]]> = [
   ["Previous or next day (vim)", ["H", "L"]],
   ["Zoom the calendar in or out", ["+", "−"]],
   ["Move between tasks", ["J", "K"]],
+  ["Move task down or up", ["Shift", "J", "K"]],
   ["Complete", ["Space"]],
   ["Start or stop timer", ["S"]],
   ["Push task a day later or earlier", ["Shift", "→", "←"]],

@@ -285,6 +285,17 @@ function useKeyboard() {
         scrollSelIntoView(next)
       }
 
+      if ((k === "ArrowDown" || k === "ArrowUp" || lower === "j" || lower === "k") && ev.shiftKey) {
+        // Shift+J/K: move the selected task down or up the list.
+        ev.preventDefault()
+        const i = sel ? order.indexOf(sel.id) : -1
+        if (!sel || i < 0) return
+        const down = k === "ArrowDown" || lower === "j"
+        if (down ? i >= order.length - 1 : i <= 0) return
+        const beforeId = down ? (order[i + 2] ?? null) : order[i - 1]
+        void moveTask(sel.id, sel.day, beforeId ? { beforeId } : { toEnd: true })
+        return
+      }
       if ((k === "ArrowRight" || k === "ArrowLeft" || lower === "h" || lower === "l") && ev.shiftKey) {
         ev.preventDefault()
         if (sel && !sel.done) nudge(sel.id, k === "ArrowRight" || lower === "l" ? 1 : -1)
