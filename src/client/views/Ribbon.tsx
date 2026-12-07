@@ -40,8 +40,8 @@ export function Ribbon({ ws, quests, entries, today }: Props) {
         <div className="wk">
           <span className="wkname">{weekLabel(sel, today)}</span>
           {away && (
-            <button className="linkish back" onClick={() => setDay(today)}>
-              Back to this week
+            <button className="linkish back" onClick={() => setDay(today)} data-tip="Back to this week  T">
+              Today
             </button>
           )}
         </div>
