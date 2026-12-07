@@ -189,7 +189,17 @@ function Panel({ ws, task: t, quests, entries, now, today }: Props & { task: Tas
             </span>
           )}
         </span>
-        <button className="td-x" aria-label="Close" data-tip="Close (Esc)" onClick={() => closeDetail()}>
+        {dirty && !asking && !leaving && (
+          <button className="td-savebtn" disabled={saving} data-tip={`Save (${mac ? "⌘" : "Ctrl"}+Enter)`} onClick={() => void save()}>
+            Save
+          </button>
+        )}
+        <button
+          className="td-x"
+          aria-label={dirty ? "Discard changes and close" : "Close"}
+          data-tip={dirty ? "Discard and close" : "Close (Esc)"}
+          onClick={() => (dirty ? discard(dropDetail) : closeDetail())}
+        >
           <Icon name="close" size={16} />
         </button>
       </header>
@@ -263,7 +273,7 @@ function Panel({ ws, task: t, quests, entries, now, today }: Props & { task: Tas
         <TimeHistory ws={ws} task={t} entries={entries} today={today} running={running} />
       </div>
 
-      {(dirty || asking) && (
+      {(asking || leaving) && (
         <div className={`td-save${leaving ? " leaving" : ""}`} role="group" aria-label={leaving ? "Discard changes?" : "Unsaved changes"}>
           {asking ? (
             <>
@@ -289,20 +299,7 @@ function Panel({ ws, task: t, quests, entries, now, today }: Props & { task: Tas
                 Discard
               </button>
             </>
-          ) : (
-            <>
-              <span className="td-save-m">
-                <i className="td-dot" /> Unsaved changes
-              </span>
-              <span className="sp" />
-              <button className="chip" onClick={() => discard()}>
-                Discard
-              </button>
-              <button className="chip td-primary" disabled={saving} data-tip={`Save (${mac ? "⌘" : "Ctrl"}+Enter)`} onClick={() => void save()}>
-                Save
-              </button>
-            </>
-          )}
+          ) : null}
         </div>
       )}
 

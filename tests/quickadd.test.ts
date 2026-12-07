@@ -115,3 +115,14 @@ test("rankAims puts recently used aims first, then the rest in their order", () 
     ["a1", "a2"],
   )
 })
+
+test("tokens at the start work like trailing ones", () => {
+  const quests = [{ id: "q1", title: "discrmath", status: "active" }] as never
+  const p = parseQuickAdd("#discrmath test", quests, "2026-12-07")
+  assert.equal(p.title, "test")
+  assert.equal(p.questId, "q1")
+  const q = parseQuickAdd("@tomorrow #disc solve sheet ~45m", quests, "2026-12-07")
+  assert.deepEqual([q.title, q.questId, q.day, q.estimate], ["solve sheet", "q1", "2026-12-08", 45])
+  assert.equal(parseQuickAdd("fix #discrmath notes", quests, "2026-12-07").title, "fix #discrmath notes")
+  assert.equal(dropToken("#discrmath test", "aim", quests, "2026-12-07"), "test")
+})

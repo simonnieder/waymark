@@ -87,42 +87,64 @@ interface Token {
   to: number
 }
 
-/** Reads the trailing tokens: the parsed values, the title left over, and where each token sat. */
+/**
+ * Reads the tokens at either end of the input (`#aim test` and `test #aim` both work): the parsed
+ * values, the title left over, and where each token sat. Tokens in the middle stay in the title.
+ */
 function scan(input: string, quests: readonly Quest[], today: string): { parsed: Parsed; tokens: Token[]; text: string } {
   const text = input.trim()
-  let title = text
-  const out: Parsed = { title }
+  const out: Parsed = { title: text }
   const tokens: Token[] = []
-  for (let i = 0; i < 4; i++) {
-    const m = title.match(/\s(#|@|~)([^\s#@~]+)$/) ?? title.match(/^(#|@|~)([^\s#@~]+)$/)
-    if (!m) break
-    const [whole, sigil, word] = m
-    let kind: TokenKind
+  /** The title is text[lo, hi). */
+  let lo = 0
+  let hi = text.length
+
+  /** Apply one token; false when it is not a token or its kind is already set. */
+  const take = (sigil: string, word: string): TokenKind | null => {
     if (sigil === "#") {
       const q = matchAim(word, quests)
-      if (!q || out.questId) break
+      if (!q || out.questId) return null
       out.questId = q.id
-      kind = "aim"
-    } else if (sigil === "~") {
-      const e = parseEstimate(word)
-      if (e === undefined || out.estimate !== undefined) break
-      out.estimate = e
-      kind = "estimate"
-    } else {
-      const d = parseDayToken(word, today)
-      if (d === undefined || out.day !== undefined) break
-      out.day = d
-      kind = "day"
+      return "aim"
     }
-    tokens.push({ kind, from: title.length - whole.length, to: title.length })
-    title = title.slice(0, title.length - whole.length).trim()
+    if (sigil === "~") {
+      const e = parseEstimate(word)
+      if (e === undefined || out.estimate !== undefined) return null
+      out.estimate = e
+      return "estimate"
+    }
+    const d = parseDayToken(word, today)
+    if (d === undefined || out.day !== undefined) return null
+    out.day = d
+    return "day"
   }
-  out.title = title
+
+  for (let i = 0; i < 4; i++) {
+    const title = text.slice(lo, hi)
+    const m = title.match(/(?:^|\s)(#|@|~)([^\s#@~]+)$/)
+    if (!m) break
+    const kind = take(m[1], m[2])
+    if (!kind) break
+    const from = hi - m[0].length
+    tokens.push({ kind, from, to: hi })
+    hi = from
+    while (hi > lo && /\s/.test(text[hi - 1])) hi--
+  }
+  for (let i = 0; i < 4 && lo < hi; i++) {
+    const title = text.slice(lo, hi)
+    const m = title.match(/^(#|@|~)([^\s#@~]+)(?:\s+|$)/)
+    if (!m) break
+    const kind = take(m[1], m[2])
+    if (!kind) break
+    tokens.push({ kind, from: lo, to: lo + m[0].length })
+    lo += m[0].length
+  }
+  out.title = text.slice(lo, hi).trim()
   return { parsed: out, tokens, text }
 }
 
 /**
- * Parse trailing `#quest`, `@day` and `~estimate` tokens off a quick-add title, then apply any
+ * Parse `#quest`, `@day` and `~estimate` tokens off either end of a quick-add title, then apply any
  * picked overrides on top. Both the typed tokens and the touch chips end up here.
  */
 export function parseQuickAdd(input: string, quests: readonly Quest[], today = toDay(), overrides: Overrides = {}): Parsed {

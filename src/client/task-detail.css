@@ -16,6 +16,11 @@
 .td-x { all: unset; cursor: pointer; width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; color: var(--ink-3); flex: none; }
 .td-x:hover { color: var(--ink); background: color-mix(in oklab, var(--ink) 7%, transparent); }
 .td-x:focus-visible { outline: 1.5px solid var(--line-lit); }
+.td-savebtn { all: unset; cursor: pointer; height: 28px; padding: 0 13px; border-radius: 8px; font-size: 13px; font-weight: 500;
+  background: var(--ink); color: var(--paper); flex: none; animation: popin 160ms var(--ease-out); }
+.td-savebtn:hover { background: color-mix(in oklab, var(--ink) 86%, var(--paper)); }
+.td-savebtn:focus-visible { outline: 1.5px solid var(--line-lit); outline-offset: 2px; }
+.td-savebtn:disabled { opacity: .6; cursor: default; }
 .td-body { flex: 1; min-height: 0; padding: 4px 22px 28px; }
 
 .td-titlewrap { display: flex; align-items: flex-start; gap: 12px; padding: 6px 0 4px; }
