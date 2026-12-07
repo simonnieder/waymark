@@ -4,9 +4,13 @@ import { useNow } from "../hooks/useNow.ts"
 import { toggleDone, toggleTimer } from "../lib/actions.ts"
 import { openDetail } from "../lib/detail.ts"
 import { dayBounds, lastEnded, type QuestMap, taskLoggedMs } from "../lib/derive.ts"
-import { clock, dur } from "../lib/format.ts"
+import { dur } from "../lib/format.ts"
 import { NO_AIM } from "../words.ts"
+import { DotClock } from "./DotClock.tsx"
 import { Glyph } from "./Glyph.tsx"
+
+/** Dot pitch for the big clock: 7 rows, about 35px tall. */
+const CLOCK_PITCH = 5
 
 /**
  * Today's timer card (the first version). Idle: "Nothing running", 'Start "task"?', the time
@@ -31,8 +35,8 @@ export function NowLine({ ws, quests, next, today }: { ws: Workspace; quests: Qu
             {next ? `Start “${next.title}”?` : "All clear."}
           </div>
         </div>
-        <div className="nclock mono" data-tip={last ? "Since the last block ended" : undefined}>
-          {clock(idle)}
+        <div className="nclock" data-tip={last ? "Since the last block ended" : undefined}>
+          <DotClock ms={idle} pitch={CLOCK_PITCH} className="idle" />
         </div>
         {next && (
           <div className="nb">
@@ -59,8 +63,8 @@ export function NowLine({ ws, quests, next, today }: { ws: Workspace; quests: Qu
           {t.title}
         </div>
       </div>
-      <div className="nclock mono" data-tip={`${dur(total)} on this task in total`}>
-        {clock(elapsed)}
+      <div className="nclock" data-tip={`${dur(total)} on this task in total`}>
+        <DotClock ms={elapsed} pitch={CLOCK_PITCH} />
       </div>
       <div className="nb">
         <button className="chip on" onClick={() => void toggleTimer(t.id)}>

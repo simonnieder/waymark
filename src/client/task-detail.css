@@ -180,5 +180,5 @@
 @media (min-width: 1180px) {
   :root.detail-open .now { flex-wrap: wrap; gap: 12px; }
   :root.detail-open .now .nl { flex-basis: 100%; }
-  :root.detail-open .now .nclock { font-size: 30px; flex: 1; }
+  :root.detail-open .now .nclock { flex: 1; }
 }

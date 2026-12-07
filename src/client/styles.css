@@ -757,9 +757,9 @@ h1 .dim { color: var(--ink-3); }
 .now .nl { flex: 1; min-width: 0; }
 .now .na { display: flex; align-items: center; gap: 7px; font-size: 12.5px; color: var(--ink-3); white-space: nowrap; overflow: hidden; }
 .now .nt { font-size: 18px; margin-top: 7px; letter-spacing: -0.015em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
-.now .nclock { font-size: 40px; line-height: 1; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.now .nclock { line-height: 1; color: var(--ink); }
 .now .nb { display: flex; flex-direction: column; gap: 6px; }
 .now .nb .chip { height: 26px; justify-content: center; }
 .now.idle { background: var(--fill-soft); }
-.now.idle .nclock { color: var(--ink-4); }
+.now.idle .nclock { color: var(--ink-3); }
 .now .stopdot { width: 7px; height: 7px; border-radius: 2px; background: var(--fail); display: block; }
