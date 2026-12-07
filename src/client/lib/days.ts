@@ -12,5 +12,8 @@ export function weekLabel(day: string, today: string): string {
   return `Week of ${label.dayMonth(startOfWeek(day))}`
 }
 
-/** Same weekday, `n` weeks away. */
-export const pageWeek = (day: string, n: number) => addDays(day, 7 * n)
+/** Page the week strip: back lands on the Sunday just before, forward on the Monday just after. */
+export const pageWeek = (day: string, n: number) => {
+  const mon = startOfWeek(day)
+  return n < 0 ? addDays(mon, 7 * (n + 1) - 1) : addDays(mon, 7 * n)
+}
