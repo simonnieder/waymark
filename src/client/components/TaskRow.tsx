@@ -154,7 +154,9 @@ export function TaskRow({ task: t, quest, running, loggedMs = 0, showAim = true,
       )}
       {showAim && !editing && quest && (
         <>
-          <span className="adot" />
+          <span className="adot" data-tip={quest.title}>
+            <Glyph quest={quest} size={11} />
+          </span>
           <span className="aname">{quest.title}</span>
         </>
       )}
