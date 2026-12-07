@@ -158,7 +158,7 @@ export function DayColumn({ ws, quests, entries, now, today }: Props) {
               onClick={() => setAimFilter(filter === c.key ? null : c.key)}
               data-tip={i < 10 ? `${c.key === null ? "Show all" : c.key === "" ? `Tasks without an ${AIM.one}` : c.label}  ${i}` : undefined}
             >
-              {c.key !== null && <i className="fdot" style={{ "--c": c.color ?? "var(--ink-3)" } as CSSProperties} />}
+              {c.key !== null && (c.key === "" ? <i className="fdot" style={{ "--c": "var(--ink-3)" } as CSSProperties} /> : <Glyph quest={quests.get(c.key)} size={11} />)}
               <span className="fl">{c.key === null ? "All" : c.label}</span>
               <span className="mono fc">{c.count}</span>
             </button>
