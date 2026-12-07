@@ -642,7 +642,7 @@ h1 .dim { color: var(--ink-3); }
   .tools { display: none; }
   .dcol .dn .full { display: none; }
   .dcol .dn .ini { display: inline; }
-  .row .aname { display: none; }
+  .row .aname { max-width: 96px; font-size: 12.5px; }
 }
 @media (max-width: 560px) {
   .app { padding: 4px; gap: 4px; }
