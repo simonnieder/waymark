@@ -1,5 +1,5 @@
-// Generates the PWA icons in src/client/public from the Waymark mark (the rail logo:
-// seven dots, the last two fading), drawn on dark paper. Pure Node, no image deps:
+// Generates the PWA icons in src/client/public from the Waymark mark (the rail's dot-matrix
+// logo), drawn on dark paper. Pure Node, no image deps:
 //   node scripts/make-icons.mjs
 import { mkdirSync, writeFileSync } from "node:fs"
 import { deflateSync } from "node:zlib"
@@ -8,11 +8,12 @@ const OUT = new URL("../src/client/public/", import.meta.url)
 const PAPER = [0x10, 0x12, 0x0f]
 const INK = [0xec, 0xec, 0xea]
 
-// The logo, on an 18-unit grid: [cx, cy, opacity]. Glyph spans 1.7..16.3 on both axes.
-const DOTS = [
-  [3, 3, 1], [15, 3, 1], [6, 6, 1], [12, 6, 1], [9, 9, 1], [9, 12, 0.7], [9, 15, 0.45],
-]
-const R = 1.3
+// The logo: the rail's 5x5 dot-matrix "Y" (LOGO in src/client/lib/dotmatrix.ts), one grid unit
+// per dot pitch. Lit dots in ink, unlit dots faintly visible like the LED readouts.
+const LOGO = ["10001", "01010", "00100", "00100", "00100"]
+const OFF = 0.13
+const DOTS = LOGO.flatMap((row, y) => [...row].map((c, x) => [x + 0.5, y + 0.5, c === "1" ? 1 : OFF]))
+const R = 0.38
 
 /**
  * size: output px. glyph: glyph box width as a fraction of size. radius: corner radius
@@ -21,9 +22,9 @@ const R = 1.3
 function render(size, { glyph, radius }) {
   const SS = 4
   const px = new Uint8Array(size * size * 4)
-  const unit = (glyph * size) / 14.6 // 14.6 = glyph extent in grid units
-  const ox = size / 2 - 9 * unit
-  const oy = size / 2 - 9 * unit
+  const unit = (glyph * size) / 5 // 5 = glyph extent in grid units
+  const ox = size / 2 - 2.5 * unit
+  const oy = size / 2 - 2.5 * unit
   const rr = radius * size
   const inPaper = (x, y) => {
     if (rr <= 0) return true
