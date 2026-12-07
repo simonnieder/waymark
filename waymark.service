@@ -9,7 +9,7 @@ ExecStart=/home/simon/.nix-profile/bin/node --import tsx src/server/main.ts
 Environment=NODE_ENV=production
 Environment=WAYMARK_HOST=127.0.0.1
 Environment=WAYMARK_PORT=5180
-Environment=WAYMARK_HARK=1
+Environment=WAYMARK_HARK=0
 Restart=on-failure
 RestartSec=3
 UMask=0077
