@@ -35,13 +35,13 @@ export function estimateLabel(min: number): string {
   return r ? `${h}h${String(r).padStart(2, "0")}` : `${h}h`
 }
 
-/** One `@day` word: today, tomorrow, a weekday (next one), nextweek, YYYY-MM-DD; null = later. */
+/** One `@day` word: today/now, tomorrow, a weekday (next one), next week (nextweek/next), YYYY-MM-DD; null = later. */
 export function parseDayToken(tok: string, today: string): string | null | undefined {
   const t = tok.toLowerCase()
-  if (t === "today" || t === "tod") return today
+  if (t === "today" || t === "tod" || t === "now") return today
   if (t === "tomorrow" || t === "tom" || t === "tmr") return addDays(today, 1)
   if (t === "backlog" || t === "someday" || t === "later") return null
-  if (t === "nextweek") return addDays(today, 7 - weekdayIndex(today))
+  if (t === "nextweek" || t === "next" || t === "nw") return addDays(today, 7 - weekdayIndex(today))
   if (/^\d{4}-\d{2}-\d{2}$/.test(t)) return t
   const wd = WEEKDAYS.findIndex((w) => t.startsWith(w))
   if (wd >= 0 && t.length >= 3) {
@@ -121,7 +121,9 @@ function scan(input: string, quests: readonly Quest[], today: string): { parsed:
 
   for (let i = 0; i < 4; i++) {
     const title = text.slice(lo, hi)
-    const m = title.match(/(?:^|\s)(#|@|~)([^\s#@~]+)$/)
+    // "@next week" is the one two-word token.
+    const nw = title.match(/(?:^|\s)@next\s+week$/i)
+    const m = nw ? [nw[0], "@", "nextweek"] : title.match(/(?:^|\s)(#|@|~)([^\s#@~]+)$/)
     if (!m) break
     const kind = take(m[1], m[2])
     if (!kind) break
@@ -132,7 +134,8 @@ function scan(input: string, quests: readonly Quest[], today: string): { parsed:
   }
   for (let i = 0; i < 4 && lo < hi; i++) {
     const title = text.slice(lo, hi)
-    const m = title.match(/^(#|@|~)([^\s#@~]+)(?:\s+|$)/)
+    const nw = title.match(/^@next\s+week(?:\s+|$)/i)
+    const m = nw ? [nw[0], "@", "nextweek"] : title.match(/^(#|@|~)([^\s#@~]+)(?:\s+|$)/)
     if (!m) break
     const kind = take(m[1], m[2])
     if (!kind) break

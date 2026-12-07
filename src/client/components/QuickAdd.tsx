@@ -74,6 +74,8 @@ function dayOptions(today: string): Option[] {
     const d = addDays(today, n)
     out.push({ key: d, insert: WEEKDAY_TOKENS[weekdayIndex(d)], label: label.weekdayLong(d), hint: label.dayMonth(d) })
   }
+  const nextMonday = addDays(today, 7 - weekdayIndex(today))
+  out.push({ key: "nextweek", insert: "nextweek", label: "Next week", hint: label.dayMonth(nextMonday) })
   out.push({ key: "later", insert: "later", label: "Later", hint: `on the ${AIM.one}'s list` })
   return out
 }

@@ -126,3 +126,12 @@ test("tokens at the start work like trailing ones", () => {
   assert.equal(parseQuickAdd("fix #discrmath notes", quests, "2026-12-07").title, "fix #discrmath notes")
   assert.equal(dropToken("#discrmath test", "aim", quests, "2026-12-07"), "test")
 })
+
+test("@now is today, @next week / @next / @nextweek are next Monday", () => {
+  const quests = [] as never
+  assert.equal(parseQuickAdd("call mum @now", quests, "2026-12-07").day, "2026-12-07")
+  for (const t of ["plan @next week", "plan @next", "plan @nextweek", "@next week plan"]) {
+    const p = parseQuickAdd(t, quests, "2026-12-07")
+    assert.deepEqual([p.title, p.day], ["plan", "2026-12-14"], t)
+  }
+})
