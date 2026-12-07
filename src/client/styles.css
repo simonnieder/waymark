@@ -762,4 +762,7 @@ h1 .dim { color: var(--ink-3); }
 .now .nb .chip { height: 26px; justify-content: center; }
 .now.idle { background: var(--fill-soft); }
 .now.idle .nclock { color: var(--ink-3); }
+.now .nglyph { display: inline-flex; color: var(--c); animation: nblink 1.6s var(--ease) infinite; }
+@keyframes nblink { 50% { opacity: .25; } }
+@media (prefers-reduced-motion: reduce) { .now .nglyph { animation: none; } }
 .now .stopdot { width: 7px; height: 7px; border-radius: 2px; background: var(--fail); display: block; }

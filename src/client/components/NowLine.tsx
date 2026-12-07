@@ -55,8 +55,9 @@ export function NowLine({ ws, quests, next, today }: { ws: Workspace; quests: Qu
     <div className="now" style={{ "--c": q?.color ?? "var(--ok)" } as CSSProperties}>
       <div className="nl">
         <div className="na">
-          <span className="pulse" />
-          Now · <Glyph quest={q} size={11} />
+          <span className="nglyph">
+            <Glyph quest={q} size={11} />
+          </span>
           {q ? q.title : NO_AIM}
         </div>
         <div className="nt" onClick={() => openDetail(t.id)}>
