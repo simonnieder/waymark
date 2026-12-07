@@ -66,6 +66,8 @@ input { font: inherit; }
 /* rail */
 .rail { width: 44px; flex: none; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 0; position: relative; z-index: 3; }
 .rail .logo { width: 28px; height: 28px; display: grid; place-items: center; margin-bottom: 12px; color: var(--ink); }
+.rail .logo svg.led { width: 20px; height: 20px; stroke: none; }
+.rail .logo .led .off { opacity: .09; }
 .rail button { all: unset; box-sizing: border-box; width: 34px; height: 34px; border-radius: 8px; display: grid; place-items: center; color: var(--ink-3); cursor: pointer; position: relative; transition: color 150ms var(--ease), background 150ms var(--ease); }
 .rail button:hover { color: var(--ink); background: color-mix(in oklab, var(--ink) 6%, transparent); }
 .rail button.on { color: var(--ink); background: var(--fill-on); }
@@ -140,6 +142,9 @@ kbd { font: 400 11px/1 var(--mono); color: var(--ink-2); padding: 3px 5px; borde
 .row .adot { width: 6px; height: 6px; border-radius: 2px; background: var(--c, var(--ink-3)); flex: none; opacity: .9; }
 .row .aname { font-size: 12px; color: var(--ink-3); white-space: nowrap; max-width: 160px; overflow: hidden; text-overflow: ellipsis; }
 .row .lg { font-size: 12px; line-height: 1; color: var(--ink-3); white-space: nowrap; }
+/* The estimate: small mono "45m", after the logged time when there is some ("20m / 45m"). */
+.row .est { font-size: 11px; line-height: 1; color: var(--ink-3); white-space: nowrap; }
+.row .lg + .est { margin-left: -10px; }
 .ibtn { all: unset; box-sizing: border-box; width: 26px; height: 26px; border-radius: 999px; display: grid; place-items: center; color: var(--ink-3); cursor: pointer; opacity: 0; transition: opacity 150ms var(--ease), color 150ms var(--ease), background 150ms var(--ease); flex: none; }
 .row:hover .ibtn, .row.sel .ibtn { opacity: 1; }
 .ibtn:hover { color: var(--ink); background: color-mix(in oklab, var(--ink) 7%, transparent); }
@@ -151,7 +156,7 @@ kbd { font: 400 11px/1 var(--mono); color: var(--ink-2); padding: 3px 5px; borde
 /* touch: rows swipe left to reveal delete, so the hover trash button is not needed */
 @media (hover: none) { .row .ibtn.del { display: none; } .row { touch-action: pan-y; } }
 .row.swipe { overflow: hidden; padding-right: calc(8px - var(--sx, 0px)); }
-.row.swipe .ibtn, .row.swipe .aname, .row.swipe .adot, .row.swipe .lg { display: none; }
+.row.swipe .ibtn, .row.swipe .aname, .row.swipe .adot, .row.swipe .lg, .row.swipe .est { display: none; }
 .swdel { all: unset; box-sizing: border-box; position: absolute; right: 0; top: 0; bottom: 0; display: flex; align-items: center; justify-content: center; gap: 6px;
   background: var(--fail); color: #fff; font-size: 13px; font-weight: 500; border-radius: 0 8px 8px 0; cursor: pointer;
   transform: translateX(calc(100% + var(--sx, 0px))); transition: transform 220ms var(--ease-out); }
@@ -269,7 +274,10 @@ kbd { font: 400 11px/1 var(--mono); color: var(--ink-2); padding: 3px 5px; borde
 .focus .fin { text-align: center; width: min(640px, 100%); }
 .focus .fa { display: inline-flex; gap: 8px; align-items: center; color: var(--ink-2); font-size: 13px; }
 .focus .ft { font-size: clamp(24px, 5vw, 34px); font-weight: 500; letter-spacing: -0.02em; line-height: 1.15; margin: 14px 0 0; overflow-wrap: anywhere; }
-.focus .fclock { font: 400 clamp(56px, 15vw, 104px)/1 var(--mono); letter-spacing: -0.04em; margin-top: 34px; font-variant-numeric: tabular-nums; }
+.focus .fclock { margin-top: 34px; display: flex; justify-content: center; color: var(--ink); }
+.focus .fclock .led .off { opacity: .07; }
+.focus .fclock.rest { color: var(--ink-3); }
+.focus .fclock.rest .led .off { opacity: .07; }
 .focus .fsub { color: var(--ink-3); font-size: 12px; line-height: 1.4; margin-top: 16px; }
 .focus .facts { display: flex; gap: 8px; justify-content: center; margin-top: 36px; }
 .focus .fesc { all: unset; cursor: pointer; position: absolute; top: 18px; right: 20px; color: var(--ink-3); font-size: 12px; display: flex; gap: 6px; align-items: center; }
@@ -312,7 +320,7 @@ kbd { font: 400 11px/1 var(--mono); color: var(--ink-2); padding: 3px 5px; borde
 .cmp .row .check { width: 13px; height: 13px; margin-top: 1.5px; }
 .cmp .row .check svg { width: 8px; height: 8px; }
 .cmp .row .adot { margin-top: 5px; }
-.cmp .row .aname, .cmp .row .lg, .cmp .row .play { display: none; }
+.cmp .row .aname, .cmp .row .lg, .cmp .row .est, .cmp .row .play { display: none; }
 .cmp .row .mv { position: absolute; right: 3px; top: 3px; width: 22px; height: 22px; background: var(--raised); box-shadow: var(--edge); }
 .cmp .add { height: 30px; padding: 0 8px; gap: 8px; }
 .cmp .add input { font-size: 12.5px; }
@@ -414,6 +422,10 @@ kbd { font: 400 11px/1 var(--mono); color: var(--ink-2); padding: 3px 5px; borde
 .cal-lane.future { cursor: default; }
 .cal-future { position: absolute; left: 0; right: 0; bottom: 0; pointer-events: none; border-radius: 6px 6px 0 0;
   background: repeating-linear-gradient(-45deg, transparent 0 6px, color-mix(in oklab, var(--ink) 3.5%, transparent) 6px 7px); }
+/* Idle since the last block: faint dots, no outline, and a quiet label. Clicks fall through to the lane. */
+.cal-idle { position: absolute; left: 1px; right: 2px; border-radius: 6px; pointer-events: none; z-index: 1;
+  background: radial-gradient(circle at 3px 3px, color-mix(in oklab, var(--ink) 16%, transparent) 1px, transparent 1.4px) 0 0 / 6px 6px; }
+.cal-idle span { position: absolute; left: 8px; top: 50%; transform: translateY(-50%); padding: 2px 6px; border-radius: 5px; background: var(--pane); font-family: var(--mono); font-size: 10.5px; color: var(--ink-3); white-space: nowrap; }
 .cal-now { position: absolute; left: -6px; right: 0; height: 1.5px; background: color-mix(in oklab, var(--fail) 75%, transparent); pointer-events: none; z-index: 3; }
 .cal-now::before { content: ""; position: absolute; left: -3px; top: -2.5px; width: 6.5px; height: 6.5px; border-radius: 50%; background: var(--fail); }
 .cal-empty { position: absolute; top: 40%; left: 54px; right: 10px; text-align: center; font-size: 12px; color: var(--ink-4); pointer-events: none; }
@@ -513,16 +525,45 @@ h1 .dim { color: var(--ink-3); }
 .fchip .fl { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .fchip .fc { font-size: 11px; color: var(--ink-3); }
 .fchip.on .fc { color: var(--ink-2); }
-.now { margin-top: 28px; border-radius: 12px; background: var(--fill); padding: 18px 18px 16px 20px; display: flex; align-items: center; gap: 18px; }
-.now .nl { flex: 1; min-width: 0; }
-.now .na { display: flex; align-items: center; gap: 7px; font-size: 12.5px; color: var(--ink-3); white-space: nowrap; overflow: hidden; }
-.now .nt { font-size: 18px; margin-top: 7px; letter-spacing: -0.015em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.now .nclock { font-size: 40px; line-height: 1; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
-.now .nb { display: flex; flex-direction: column; gap: 6px; }
-.now .nb .chip { height: 26px; justify-content: center; }
-.now.idle { background: var(--fill-soft); }
-.now.idle .nclock { color: var(--ink-4); }
-.now .stopdot { width: 7px; height: 7px; border-radius: 2px; background: var(--fail); display: block; }
+/* Dot-matrix readouts (time and the logo only). Lit dots take the text colour; unlit ones stay faint. */
+.led { display: block; flex: none; }
+.led .on { fill: currentColor; }
+.led .off { fill: currentColor; opacity: .11; }
+.led.clock .colon { transition: opacity 400ms var(--ease); }
+.led.clock.tick .colon { opacity: .3; }
+.led.clock.idle { color: var(--ink-3); }
+.led.clock.idle .off { opacity: .07; }
+.led.bar { color: var(--c, var(--ink-2)); }
+.led.bar .off { opacity: .16; }
+.led.bar .next { animation: breathe 2s var(--ease) infinite; }
+@keyframes breathe { 0%, 100% { opacity: .16; } 50% { opacity: .7; } }
+
+/* The Now line: today's timer, one quiet line under the summary. */
+.nowline { margin-top: 16px; min-width: 0; }
+.nowline .nr { display: flex; align-items: center; gap: 12px; min-height: 34px; min-width: 0; }
+.nowline .ic { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; flex: none; }
+.nowline .nt { font-size: 15.5px; letter-spacing: -0.012em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.nowline .nmeta { color: var(--ink-3); font-size: 13px; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; overflow: hidden; min-width: 0; flex: 0 100 auto; }
+.nowline .nmeta .naim, .nowline .nmeta .nago { overflow: hidden; text-overflow: ellipsis; }
+.nowline .nplay { all: unset; box-sizing: border-box; cursor: pointer; display: inline-flex; align-items: center; gap: 12px; min-width: 0; flex: 0 1 auto; border-radius: 999px; padding-right: 4px; color: var(--ink); }
+.nowline .nplay .ic { background: color-mix(in oklab, var(--c) 16%, transparent); color: var(--c); transition: background 150ms var(--ease); }
+.nowline .nplay:hover .ic { background: color-mix(in oklab, var(--c) 28%, transparent); }
+.nowline .nplay:focus-visible { box-shadow: 0 0 0 1.5px var(--line-lit); }
+.nowline .nplay svg { width: 11px; height: 11px; fill: currentColor; margin-left: 1px; }
+.nowline .nkey { flex: none; }
+.nowline .nidle { display: flex; align-items: center; gap: 10px; margin-top: 6px; min-height: 21px; font-size: 12.5px; color: var(--ink-3); min-width: 0; }
+.nowline .nidle .tx { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.nowline .nidle b { font-weight: 400; color: var(--ink-2); }
+.nowline.run .ntx { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 12px; }
+.nowline.run .nt { cursor: pointer; flex: 0 1 auto; max-width: 100%; }
+.nowline.run .nmeta { display: block; text-overflow: ellipsis; max-width: 100%; }
+.nowline.run .nt:hover { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line-lit); }
+.nowline .nclock { color: var(--ink); flex: none; }
+.nowline .nstop, .nowline .ndone { height: 30px; flex: none; }
+.nowline .nstop kbd { margin-right: -5px; }
+.nowline .nr2 { display: flex; align-items: center; gap: 12px; margin: 6px 0 0 40px; }
+.nowline .nfb { font-family: var(--mono); font-size: 11px; color: var(--ink-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.stopdot { width: 7px; height: 7px; border-radius: 2px; background: var(--fail); display: block; }
 
 .ghostwrap .meta { display: flex; gap: 14px; margin: 8px 11px 0; font-size: 12px; color: var(--ink-3); min-width: 0; }
 .ghostwrap .meta .untimed { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
@@ -566,10 +607,6 @@ h1 .dim { color: var(--ink-3); }
   .dbar { align-self: stretch; height: 3px; }
   .col { padding: 24px 12px 48px; }
   h1 { font-size: 26px; }
-  .now { flex-wrap: wrap; gap: 12px; padding: 14px; }
-  .now .nl { flex-basis: 100%; }
-  .now .nclock { font-size: 30px; flex: 1; }
-  .now .nb { flex-direction: row; }
   .lbl { margin-left: 4px; }
   .row { padding: 0 4px 0 8px; gap: 9px; }
   .add kbd { display: none; }
@@ -654,6 +691,8 @@ h1 .dim { color: var(--ink-3); }
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .led.clock.tick .colon { opacity: 1; }
+  .led.bar .next { animation: none; opacity: .4; }
   .rise, .flash::after, .pulse, .qsug, .gl-block.fresh, .pop, .cb.live::after, .agentline, .toast { animation: none !important; }
   *, *::before, *::after { transition-duration: 0ms !important; }
 }

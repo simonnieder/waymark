@@ -92,6 +92,20 @@ test("the title field reads #aim and @day into the draft, never into the past", 
   assert.deepEqual(withTitleInput({}, "Proofs @later", live, aims, TODAY), { title: "Proofs", day: null })
 })
 
+test("the estimate is a draft field: set, clear, read from ~time in the title, and asked about on repeats", () => {
+  const t = task()
+  const live = liveFields(t, null)
+  assert.equal(live.estimate, null)
+  assert.deepEqual(draftCommands(t, live, { estimate: 45 }), [{ _tag: "UpdateTask", id: "t1", durationMinutes: 45 }])
+  const est = task({ durationMinutes: 45 })
+  assert.deepEqual(draftCommands(est, liveFields(est, null), { estimate: null }), [{ _tag: "UpdateTask", id: "t1", durationMinutes: null }])
+  assert.deepEqual(draftCommands(est, liveFields(est, null), { estimate: 45 }), [])
+  assert.deepEqual(withTitleInput({}, "Proofs ~1h30", live, aims, TODAY), { title: "Proofs", estimate: 90 })
+  const r = task({ seriesId: "s1" })
+  assert.equal(needsScope(r, liveFields(r, weekly), { estimate: 30 }), true)
+  assert.deepEqual(draftCommands(r, liveFields(r, weekly), { estimate: 30 }, "all"), [{ _tag: "UpdateTask", id: "t1", durationMinutes: 30, applyToSeries: true }])
+})
+
 test("the commands do what the draft shows on a real planner", () =>
   withPlanner(
     Effect.gen(function* () {

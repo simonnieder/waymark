@@ -8,11 +8,9 @@
 /* Wide screens: the panel is a pane; the day view makes room instead of being covered. */
 @media (min-width: 1180px) {
   :root.detail-open .app > .main, :root.detail-open .app > .rv { margin-right: 446px; transition: margin 240ms var(--ease-out); }
-  /* The day list is narrower while the pane is open: let the Now card wrap as it does on a phone. */
-  :root.detail-open .now { flex-wrap: wrap; gap: 12px; }
-  :root.detail-open .now .nl { flex-basis: 100%; }
-  :root.detail-open .now .nclock { font-size: 30px; flex: 1; }
-  :root.detail-open .now .nb { flex-direction: row; }
+  /* The day list is narrower while the pane is open: the running note stacks under the title. */
+  :root.detail-open .nowline.run .ntx { flex-direction: column; align-items: flex-start; gap: 1px; }
+  :root.detail-open .nowline .ndone { display: none; }
 }
 .td-in { display: flex; flex-direction: column; min-height: 0; flex: 1; outline: none; }
 .td-head { display: flex; align-items: center; gap: 10px; padding: 14px 12px 4px 22px; min-height: 44px; }
@@ -59,6 +57,9 @@
   padding: 0 8px; font-size: 12px; }
 .td-date:focus, .td-time:focus, .td-num:focus, .td-select:focus { outline: none; box-shadow: inset 0 0 0 1px var(--line-lit); }
 .td-date { width: 128px; color-scheme: inherit; }
+.td-est-in { width: 64px; }
+.td-est-in::placeholder { color: var(--ink-3); font-family: var(--sans); }
+.td-est-clear { color: var(--ink-3); }
 .td-date::-webkit-calendar-picker-indicator { opacity: .5; cursor: pointer; }
 .td-time { width: 62px; text-align: center; }
 .td-num { width: 52px; text-align: center; }

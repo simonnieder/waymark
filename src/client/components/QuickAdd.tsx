@@ -3,8 +3,9 @@ import { addDays, label, relativeDay, toDay, weekdayIndex } from "../../shared/d
 import type { Quest } from "../../shared/domain.ts"
 import { data, send } from "../api.ts"
 import { quickAdd } from "../lib/actions.ts"
+import { dur } from "../lib/format.ts"
 import { useStore } from "../lib/createStore.ts"
-import { parseQuickAdd } from "../lib/quickAdd.ts"
+import { estimateLabel, parseEstimate, parseQuickAdd } from "../lib/quickAdd.ts"
 import { patchView } from "../state.ts"
 import { registerQuickAdd } from "../ui.ts"
 import { AIM } from "../words.ts"
@@ -55,11 +56,22 @@ function dayOptions(today: string): Option[] {
   return out
 }
 
-/** The #/@ token being typed at the caret, if any. */
+const ESTIMATES = [15, 30, 45, 60, 90, 120]
+
+/** `~` suggestions: the usual sizes, or exactly what was typed when it already reads as a time. */
+function estimateOptions(raw: string): Option[] {
+  const typed = parseEstimate(raw)
+  const q = raw.toLowerCase()
+  const list = ESTIMATES.filter((m) => !q || m === typed || estimateLabel(m).startsWith(q))
+  if (typed !== undefined && !list.includes(typed)) list.push(typed)
+  return list.map((m) => ({ key: `est${m}`, insert: estimateLabel(m), label: `Estimate ${dur(m * 60000)}`, hint: `~${estimateLabel(m)}` }))
+}
+
+/** The #/@/~ token being typed at the caret, if any. */
 function activeToken(value: string, caret: number) {
-  const m = /(^|\s)([#@])([^\s#@]*)$/.exec(value.slice(0, caret))
+  const m = /(^|\s)([#@~])([^\s#@~]*)$/.exec(value.slice(0, caret))
   if (!m) return null
-  return { sigil: m[2] as "#" | "@", raw: m[3], query: m[3].toLowerCase(), from: caret - m[3].length - 1, to: caret }
+  return { sigil: m[2] as "#" | "@" | "~", raw: m[3], query: m[3].toLowerCase(), from: caret - m[3].length - 1, to: caret }
 }
 
 /**
@@ -87,6 +99,7 @@ export function useTagField(ref: RefObject<HTMLInputElement | null>, initial = "
       if (tok.raw && !exists) hits.push({ key: "__create__", insert: tok.raw, label: `Create ${AIM.one} “${tok.raw}”`, create: tok.raw })
       return hits
     }
+    if (tok.sigil === "~") return estimateOptions(tok.raw)
     return dayOptions(today).filter((o) => !tok.query || o.insert.startsWith(tok.query) || o.label.toLowerCase().startsWith(tok.query))
   }, [tok?.sigil, tok?.query, tok?.raw, quests, today])
   const open = !!tok && !closed && options.length > 0
@@ -157,7 +170,7 @@ export function useTagField(ref: RefObject<HTMLInputElement | null>, initial = "
   const closeSoon = () => window.setTimeout(() => setClosed(true), 120)
 
   const chips =
-    chipQuest || parsed.day !== undefined ? (
+    chipQuest || parsed.day !== undefined || parsed.estimate !== undefined ? (
       <span className="qchips" aria-label="Parsed">
         {chipQuest && (
           <span className="qchip">
@@ -166,6 +179,7 @@ export function useTagField(ref: RefObject<HTMLInputElement | null>, initial = "
           </span>
         )}
         {parsed.day !== undefined && <span className="qchip">{parsed.day === null ? "Later" : relativeDay(parsed.day, today)}</span>}
+        {parsed.estimate !== undefined && <span className="qchip mono">~{estimateLabel(parsed.estimate)}</span>}
       </span>
     ) : null
 
@@ -185,7 +199,7 @@ export function useTagField(ref: RefObject<HTMLInputElement | null>, initial = "
             void pick(o)
           }}
         >
-          {o.quest ? <Glyph quest={o.quest} size={10} /> : <span className="sig mono">{o.create ? "+" : "@"}</span>}
+          {o.quest ? <Glyph quest={o.quest} size={10} /> : <span className="sig mono">{o.create ? "+" : tok?.sigil === "~" ? "~" : "@"}</span>}
           <span className="t">{o.label}</span>
           <span className="r mono">{o.quest ? `#${o.insert}` : o.create ? "new" : o.hint}</span>
         </button>
@@ -196,7 +210,7 @@ export function useTagField(ref: RefObject<HTMLInputElement | null>, initial = "
   return { value, open, onKey, inputProps, closeSoon, chips, list, sync, reset, quests }
 }
 
-/** A one-line add field. Enter adds; `#aim` and `@day` autocomplete and show as chips. */
+/** A one-line add field. Enter adds; `#aim`, `@day` and `~45m` autocomplete and show as chips. */
 export function QuickAdd({ day, questId, placeholder, shortcut, className = "" }: Props) {
   const ref = useRef<HTMLInputElement>(null)
   const f = useTagField(ref)

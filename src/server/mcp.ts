@@ -96,7 +96,7 @@ function fmtTask(t: Task, ws: Workspace, withDay = false): string {
   if (t.startMinute !== null) {
     const end = t.durationMinutes ? `–${minuteLabel(t.startMinute + t.durationMinutes)}` : ""
     parts.push(`${minuteLabel(t.startMinute)}${end}`)
-  } else if (t.durationMinutes) parts.push(`${t.durationMinutes}m`)
+  } else if (t.durationMinutes) parts.push(`estimate ${hours(t.durationMinutes * 60000)}`)
   if (t.seriesId) {
     const s = ws.series.find((x) => x.id === t.seriesId)
     parts.push(`↻ ${describeRule(s?.rule)}`)
@@ -353,14 +353,14 @@ export function createMcpServer(context: Context.Context<Planner>): McpServer {
 
   tool(
     "add_task",
-    "Create a task. Give a day to schedule it (default: unscheduled backlog). Optional planned start time puts it on the calendar.",
+    "Create a task. Give a day to schedule it (default: unscheduled backlog). durationMinutes is an optional estimate (how long it should take); the app shows it on the task and as progress while its timer runs.",
     {
       title: z.string().min(1),
       notes: z.string().optional().describe("Markdown notes"),
       quest: questArg.optional(),
       day: dayArg.optional().describe("Omit for the backlog"),
       start: clockArg.optional().describe("Planned start time HH:MM (needs a day)"),
-      durationMinutes: z.number().int().positive().optional(),
+      durationMinutes: z.number().int().positive().max(1440).optional().describe("Estimate in minutes: how long the task should take, e.g. 45"),
       beforeId: z.string().optional().describe("Insert before this task in the day's list"),
     },
     (a) =>
@@ -378,7 +378,7 @@ export function createMcpServer(context: Context.Context<Planner>): McpServer {
 
   tool(
     "update_task",
-    "Edit a task. Only given fields change; pass null to clear quest/day/start/duration. For a recurring task, applyToSeries also updates the series and its future copies.",
+    "Edit a task. Only given fields change; pass null to clear quest/day/start/durationMinutes (the estimate). For a recurring task, applyToSeries also updates the series and its future copies.",
     {
       id: z.string(),
       title: z.string().min(1).optional(),
@@ -386,7 +386,7 @@ export function createMcpServer(context: Context.Context<Planner>): McpServer {
       quest: questArg.nullable().optional(),
       day: dayArg.nullable().optional().describe("null moves it to the backlog"),
       start: clockArg.nullable().optional(),
-      durationMinutes: z.number().int().positive().nullable().optional(),
+      durationMinutes: z.number().int().positive().max(1440).nullable().optional().describe("Estimate in minutes; null clears it"),
       applyToSeries: z.boolean().optional(),
     },
     (a) =>

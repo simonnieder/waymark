@@ -15,6 +15,8 @@ export interface TaskFields {
   day: string | null
   notes: string
   repeat: RuleDraft | null
+  /** Planned duration in minutes (the task's `durationMinutes`), or none. */
+  estimate: number | null
 }
 export type TaskEdits = Partial<TaskFields>
 export type Field = keyof TaskFields
@@ -22,7 +24,7 @@ export type Field = keyof TaskFields
 export type Scope = "this" | "all"
 
 export function liveFields(task: Task, rule: RecurrenceRule | null | undefined): TaskFields {
-  return { title: task.title, questId: task.questId, day: task.day, notes: task.notes, repeat: rule ? draftOf(rule) : null }
+  return { title: task.title, questId: task.questId, day: task.day, notes: task.notes, repeat: rule ? draftOf(rule) : null, estimate: task.durationMinutes }
 }
 
 /** The draft as shown: edits over the live values. */
@@ -41,11 +43,11 @@ export function changedFields(live: TaskFields, edits: TaskEdits): Field[] {
 
 export const isDirty = (live: TaskFields, edits: TaskEdits) => changedFields(live, edits).length > 0
 
-const SERIES_FIELDS: Field[] = ["title", "questId", "notes"]
+const SERIES_FIELDS: Field[] = ["title", "questId", "notes", "estimate"]
 
 /**
- * Whether Save must first ask "only this one / all repeats": a recurring copy whose title, aim
- * or notes changed, unless the same save stops the repeat (then there is nothing to apply it to).
+ * Whether Save must first ask "only this one / all repeats": a recurring copy whose title, aim,
+ * notes or estimate changed, unless the same save stops the repeat (then there is nothing to apply it to).
  */
 export function needsScope(task: Task, live: TaskFields, edits: TaskEdits): boolean {
   if (!task.seriesId) return false
@@ -65,10 +67,11 @@ export function draftCommands(task: Task, live: TaskFields, edits: TaskEdits, sc
   const d = merged(live, edits)
   const all = scope === "all" && needsScope(task, live, edits)
   const out: Command[] = []
-  const patch: { title?: string; questId?: string | null; notes?: string } = {}
+  const patch: { title?: string; questId?: string | null; notes?: string; durationMinutes?: number | null } = {}
   if (ch.has("title")) patch.title = d.title.trim()
   if (ch.has("questId")) patch.questId = d.questId
   if (ch.has("notes")) patch.notes = d.notes
+  if (ch.has("estimate")) patch.durationMinutes = d.estimate
   let dayDone = false
   if (Object.keys(patch).length) {
     if (ch.has("day") && !all) {
@@ -82,13 +85,14 @@ export function draftCommands(task: Task, live: TaskFields, edits: TaskEdits, sc
 }
 
 /**
- * Read the title field like quick add: trailing `#aim` and `@day` set the aim and day (never a
- * past day) and are stripped from the title. Returns the edits with those applied.
+ * Read the title field like quick add: trailing `#aim`, `@day` and `~45m` set the aim, day (never
+ * a past day) and estimate, and are stripped from the title. Returns the edits with those applied.
  */
 export function withTitleInput(edits: TaskEdits, input: string, live: TaskFields, quests: readonly Quest[], today: string): TaskEdits {
   const p = parseQuickAdd(input, quests, today)
   const next: TaskEdits = { ...edits, title: p.title || live.title }
   if (p.questId) next.questId = p.questId
+  if (p.estimate !== undefined) next.estimate = p.estimate
   if (p.day !== undefined) next.day = p.day !== null && p.day < today ? today : p.day
   return next
 }

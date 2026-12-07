@@ -15,6 +15,7 @@ import { clock, dur, plural, shortDate } from "../lib/format.ts"
 import { checklistCount, toggleChecklist } from "../lib/markdown.ts"
 import { draftCommands, isDirty, liveFields, merged, needsScope, type Scope, type TaskEdits, withTitleInput } from "../lib/taskDraft.ts"
 import { previewRule } from "../lib/repeat.ts"
+import { estimateLabel, parseEstimate } from "../lib/quickAdd.ts"
 import { patchView, view } from "../state.ts"
 import { ui } from "../ui.ts"
 import { AIM, cap, NO_AIM } from "../words.ts"
@@ -247,6 +248,7 @@ function Panel({ ws, task: t, quests, entries, now, today }: Props & { task: Tas
               />
             </span>
           </div>
+          <EstimateRow value={d.estimate} onChange={(estimate) => edit({ estimate })} />
           <RepeatEditor
             value={d.repeat}
             day={d.day ?? today}
@@ -331,6 +333,51 @@ function Panel({ ws, task: t, quests, entries, now, today }: Props & { task: Tas
 }
 
 /** The title, with `#aim` and `@day` as in quick add; they are read into the draft on Enter or blur. */
+const ESTIMATE_CHIPS = [15, 30, 45, 60, 120]
+
+/** How long the task should take: quick sizes, any other time typed in (`50`, `1h30`), or none. */
+function EstimateRow({ value, onChange }: { value: number | null; onChange: (min: number | null) => void }) {
+  const other = value !== null && !ESTIMATE_CHIPS.includes(value) ? estimateLabel(value) : ""
+  const commit = (el: HTMLInputElement) => {
+    const raw = el.value.trim()
+    if (!raw) return void (other && onChange(null))
+    const min = parseEstimate(raw.replace(/^~/, "").replace(/\s+/g, ""))
+    if (min === undefined) el.value = other
+    else if (min !== value) onChange(min)
+  }
+  return (
+    <div className="td-row">
+      <span className="td-k">Estimate</span>
+      <span className="td-v td-chips" role="group" aria-label="Estimate">
+        {ESTIMATE_CHIPS.map((m) => (
+          <button key={m} className={`fchip mono td-est${value === m ? " on" : ""}`} aria-pressed={value === m} onClick={() => onChange(value === m ? null : m)}>
+            {estimateLabel(m)}
+          </button>
+        ))}
+        <input
+          key={other}
+          className="td-num td-est-in mono"
+          aria-label="Other estimate"
+          placeholder="other"
+          defaultValue={other}
+          onBlur={(e) => commit(e.currentTarget)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && !e.metaKey && !e.ctrlKey) {
+              e.preventDefault()
+              commit(e.currentTarget)
+            }
+          }}
+        />
+        {value !== null && (
+          <button className="fchip td-est-clear" onClick={() => onChange(null)}>
+            Clear
+          </button>
+        )}
+      </span>
+    </div>
+  )
+}
+
 function TitleField({ value, onInput, onCommit }: { value: string; onInput: (v: string) => void; onCommit: (v: string) => void }) {
   const ref = useRef<HTMLInputElement>(null)
   const f = useTagField(ref, value)

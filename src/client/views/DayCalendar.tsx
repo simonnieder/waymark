@@ -9,6 +9,7 @@ import { gapAround } from "../../shared/entries.ts"
 import { PhoneTools } from "../components/PhoneTools.tsx"
 import { patchView, useView } from "../state.ts"
 import { startHold } from "../lib/hold.ts"
+import { ledClockText } from "../lib/dotmatrix.ts"
 
 /**
  * The selected day as a vertical calendar of logged time. Only entries live here (tasks never
@@ -118,6 +119,9 @@ export function DayCalendar({ ws, quests, entries, now, today }: Props) {
   const height = (toH - fromH) * HOUR
   const y = (m: number) => (m - fromM) * PX
   const total = items.reduce((ms, it) => ms + (it.e - it.s) * 60000, 0)
+  // Today with nothing running: the stretch since the last block ended, shaded with faint dots.
+  const lastEnd = items.length ? Math.max(...items.map((i) => i.e)) : null
+  const idleMin = isToday && !ws.timer && lastEnd !== null ? nowMin - lastEnd : 0
 
   // Scroll near now on today, else to the first block (or the morning).
   useLayoutEffect(() => {
@@ -336,11 +340,20 @@ export function DayCalendar({ ws, quests, entries, now, today }: Props) {
                 >
                   {it.live && <span className="pulse" />}
                   <span className="ct">{it.title}</span>
-                  <span className="cd num">{dur((it.e - it.s) * 60000)}</span>
+                  {it.live && ws.timer ? (
+                    <span className="cd mono">{ledClockText(now - ws.timer.start)}</span>
+                  ) : (
+                    <span className="cd num">{dur((it.e - it.s) * 60000)}</span>
+                  )}
                   {it.editable && <i className="rz" aria-hidden="true" />}
                 </div>
               )
             })}
+            {idleMin >= 5 && lastEnd !== null && (
+              <div className="cal-idle" style={{ top: y(lastEnd) + 2, height: idleMin * PX - 4 }} aria-hidden="true">
+                {idleMin * PX >= 22 && <span>idle {dur(Math.floor(idleMin) * 60000)}</span>}
+              </div>
+            )}
             {isToday && nowMin >= fromM && nowMin <= toH * 60 && <div className="cal-now" style={{ top: y(nowMin) }} />}
           </div>
         </div>

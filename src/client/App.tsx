@@ -1,3 +1,4 @@
+import { DotLogo } from "./components/DotClock.tsx"
 import { Component, type ErrorInfo, type ReactNode, useEffect, useMemo, useState, useSyncExternalStore } from "react"
 import { addDays, toDay } from "../shared/dates.ts"
 import { data, ensureRange, send, undo, useConn, useLoadError, useWorkspace } from "./api.ts"
@@ -189,17 +190,7 @@ function Rail({ overlay, pane, setPane, phone }: { overlay: string | null; pane:
   return (
     <nav className="rail" aria-label="Views">
       <div className="logo" title="Waymark">
-        <svg width="18" height="18" viewBox="0 0 18 18">
-          <g fill="currentColor">
-            <circle cx="3" cy="3" r="1.3" />
-            <circle cx="9" cy="9" r="1.3" />
-            <circle cx="15" cy="3" r="1.3" />
-            <circle cx="6" cy="6" r="1.3" />
-            <circle cx="12" cy="6" r="1.3" />
-            <circle cx="9" cy="15" r="1.3" opacity=".45" />
-            <circle cx="9" cy="12" r="1.3" opacity=".7" />
-          </g>
-        </svg>
+        <DotLogo pitch={4} />
       </div>
       {btn(searchOpen, `Search  ${MOD_KEY} K`, "Search", openCommandBar, svg(<><circle cx="8" cy="8" r="4.75" /><path d="m11.5 11.5 4 4" /></>), "search-btn nophone")}
       {btn(overlay === null && pane === "tasks", "Day", "Day", () => {

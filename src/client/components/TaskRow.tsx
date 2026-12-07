@@ -1,5 +1,6 @@
 import { type CSSProperties, type PointerEvent as RPointerEvent, useEffect, useRef, useState } from "react"
 import { dur } from "../lib/format.ts"
+import { estimateLabel } from "../lib/quickAdd.ts"
 import type { Quest, Task } from "../../shared/domain.ts"
 import { isPendingId } from "../api.ts"
 import { deleteTask, editTask, setTaskAim, toggleDone, toggleTimer } from "../lib/actions.ts"
@@ -145,6 +146,12 @@ export function TaskRow({ task: t, quest, running, loggedMs = 0, showAim = true,
       )}
       {running && <span className="pulse" />}
       {loggedMs >= 60000 && !running && <span className="lg num">{dur(loggedMs)}</span>}
+      {t.durationMinutes !== null && !t.done && (
+        <span className="est mono" title={`Estimate ${dur(t.durationMinutes * 60000)}`}>
+          {loggedMs >= 60000 && !running ? "/ " : ""}
+          {estimateLabel(t.durationMinutes)}
+        </span>
+      )}
       {showAim && !editing && quest && (
         <>
           <span className="adot" />

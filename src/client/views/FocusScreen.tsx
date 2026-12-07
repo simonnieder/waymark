@@ -2,12 +2,12 @@ import { timeOfDay } from "../../shared/dates.ts"
 import { dur } from "../lib/format.ts"
 import { AIM, NO_AIM } from "../words.ts"
 import type { Entry, Task, Workspace } from "../../shared/domain.ts"
+import { DotClock } from "../components/DotClock.tsx"
 import { GhostLine } from "../components/Ghost.tsx"
 import { Glyph } from "../components/Glyph.tsx"
 import { useNow } from "../hooks/useNow.ts"
 import { toggleDone, toggleTimer } from "../lib/actions.ts"
 import { type QuestMap, taskLoggedMs, tasksOn } from "../lib/derive.ts"
-import { clock } from "../lib/format.ts"
 import { openDetail } from "../lib/detail.ts"
 import { setOverlay, useView, view } from "../state.ts"
 
@@ -52,8 +52,8 @@ export function FocusScreen({ ws, quests, entries, today }: { ws: Workspace; que
               <div className="ft" role="button" tabIndex={0} title="Open details" style={{ cursor: "pointer" }} onClick={() => openDetail(t.id)}>
                 {t.title}
               </div>
-              <div className="fclock mono" style={{ color: isRun ? "var(--ink)" : "var(--ink-3)" }}>
-                {isRun ? clock(now - ws.timer!.start) : "0:00:00"}
+              <div className={`fclock${isRun ? "" : " rest"}`}>
+                <DotClock ms={isRun ? now - ws.timer!.start : 0} pitch={window.innerWidth < 600 ? 9 : 14} />
               </div>
               <div className="fsub">
                 {isRun

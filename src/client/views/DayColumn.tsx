@@ -3,18 +3,16 @@ import { label, relativeDay, timeOfDay } from "../../shared/dates.ts"
 import type { Entry, Task, Workspace } from "../../shared/domain.ts"
 import { AgentLine } from "../components/AgentLine.tsx"
 import { DayReflection } from "../components/DayReflection.tsx"
-import { openDetail } from "../lib/detail.ts"
 import { useDrop } from "../components/drop.ts"
 import { Glyph } from "../components/Glyph.tsx"
+import { NowLine } from "../components/NowLine.tsx"
 import { PhoneTools } from "../components/PhoneTools.tsx"
 import { tapForScreenInfo } from "../components/ScreenInfo.tsx"
 import { QuickAdd } from "../components/QuickAdd.tsx"
 import { TaskRow } from "../components/TaskRow.tsx"
-import { useNow } from "../hooks/useNow.ts"
 import { activity } from "../lib/activity.ts"
-import { toggleDone, toggleTimer } from "../lib/actions.ts"
 import { useStore } from "../lib/createStore.ts"
-import { clock, dayDistance, dur } from "../lib/format.ts"
+import { dayDistance, dur } from "../lib/format.ts"
 import { dayLog, daySummary, type LogGroup } from "../lib/daylog.ts"
 import { activeQuests, dayBounds, msBetween, type QuestMap, taskLoggedMs, tasksOn } from "../lib/derive.ts"
 import { patchView, setAimFilter, useView } from "../state.ts"
@@ -28,7 +26,7 @@ interface Props {
   today: string
 }
 
-/** Open tasks for a day in list order (narrowed by the aim filter); on today the running task sits in the Now card instead. */
+/** Open tasks for a day in list order (narrowed by the aim filter); on today the running task sits in the Now line instead. */
 export function upNext(ws: Workspace, day: string, today: string, filter: string | null = null): Task[] {
   return tasksOn(ws, day).filter((t) => !t.done && !(day === today && ws.timer?.taskId === t.id) && matchesFilter(t.questId, filter))
 }
@@ -145,6 +143,7 @@ export function DayColumn({ ws, quests, entries, now, today }: Props) {
       <p className="summary rise" style={{ "--i": 1 } as CSSProperties}>
         {summary}
       </p>
+      {isToday && <NowLine ws={ws} quests={quests} next={open[0]} today={today} />}
       {(chips[0].count > 0 || filter !== null) && (
         <div className={`afilter rise${chips.length <= 2 && filter === null ? " few" : ""}`} style={{ "--i": 1.5 } as CSSProperties} role="radiogroup" aria-label={`Filter by ${AIM.one}`}>
           {chips.map((c, i) => (
@@ -163,7 +162,6 @@ export function DayColumn({ ws, quests, entries, now, today }: Props) {
           ))}
         </div>
       )}
-      {isToday && <NowCard ws={ws} quests={quests} entries={entries} next={open[0]} />}
 
       {!past && (
         <>
@@ -246,62 +244,6 @@ function LogList({ groups, quests, total, clock24 }: { groups: LogGroup[]; quest
           </div>
         )
       })}
-    </div>
-  )
-}
-
-function NowCard({ ws, quests, entries, next }: { ws: Workspace; quests: QuestMap; entries: readonly Entry[]; next: Task | undefined }) {
-  const now = useNow(1000)
-  const timer = ws.timer
-  const t = timer ? ws.tasks.find((x) => x.id === timer.taskId) : undefined
-  if (!timer || !t) {
-    // On a phone this collapses to one row (task and Start); the clock only shows while running.
-    return (
-      <div className={`now idle${next ? "" : " clear"}`}>
-        <div className="nl">
-          <div className="na">Nothing running</div>
-          <div className="nt" style={{ color: "var(--ink-2)" }}>
-            {next ? `Start “${next.title}”?` : "All clear."}
-          </div>
-        </div>
-        <div className="nclock mono">0:00:00</div>
-        {next && (
-          <div className="nb">
-            <button className="chip on" onClick={() => void toggleTimer(next.id)}>
-              Start <kbd>S</kbd>
-            </button>
-          </div>
-        )}
-      </div>
-    )
-  }
-  const q = quests.get(t.questId ?? "")
-  const elapsed = now - timer.start
-  const total = taskLoggedMs(entries, t.id)
-  return (
-    <div className="now" style={{ "--c": q?.color ?? "var(--ok)" } as CSSProperties}>
-      <div className="nl">
-        <div className="na">
-          <span className="pulse" />
-          Now · <Glyph quest={q} size={11} />
-          {q ? q.title : NO_AIM}
-        </div>
-        <div className="nt" onClick={() => openDetail(t.id)}>
-          {t.title}
-        </div>
-      </div>
-      <div className="nclock mono" title={`${dur(total)} on this task in total`}>
-        {clock(elapsed)}
-      </div>
-      <div className="nb">
-        <button className="chip on" onClick={() => void toggleTimer(t.id)}>
-          <i className="stopdot" />
-          Stop
-        </button>
-        <button className="chip" onClick={() => void toggleDone(t.id)}>
-          Done
-        </button>
-      </div>
     </div>
   )
 }

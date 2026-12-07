@@ -74,6 +74,16 @@ export function taskLoggedMs(entries: readonly Entry[], taskId: string) {
   return ms
 }
 
+/** The block that ended most recently within [from, to] (optionally for one task), if any. */
+export function lastEnded(entries: readonly Entry[], from: number, to: number, taskId?: string): Entry | undefined {
+  let last: Entry | undefined
+  for (const e of entries) {
+    if (e.end <= from || e.end > to || (taskId !== undefined && e.taskId !== taskId)) continue
+    if (!last || e.end > last.end) last = e
+  }
+  return last
+}
+
 export function entriesOnDay(entries: readonly Entry[], day: string) {
   const out: { entry: Entry; start: number; end: number }[] = []
   for (const e of entries) {

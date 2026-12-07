@@ -42,7 +42,7 @@ export const Task = Schema.Struct({
   day: Schema.NullOr(Day),
   /** Optional planned start time on `day`, minutes after midnight. Shows the task on the calendar grid. */
   startMinute: Schema.NullOr(Schema.Number),
-  /** Planned duration in minutes, used with startMinute. */
+  /** The estimate: how long the task should take, in minutes. Shown on the task and as timer progress. */
   durationMinutes: Schema.NullOr(Schema.Number),
   done: Schema.Boolean,
   doneAt: Schema.NullOr(Schema.Number),

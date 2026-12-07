@@ -137,7 +137,7 @@ export async function quickAdd(input: string, target: { day: string | null; ques
   let day = p.day !== undefined ? p.day : target.day
   if (day !== null && day < today) day = today
   const questId = p.questId ?? target.questId ?? null
-  const r = await send({ _tag: "AddTask", title: p.title, day, questId })
+  const r = await send({ _tag: "AddTask", title: p.title, day, questId, ...(p.estimate !== undefined ? { durationMinutes: p.estimate } : {}) })
   if (!r.ok) return null
   const off = day !== target.day || (p.questId && p.questId !== target.questId)
   if (off) {
