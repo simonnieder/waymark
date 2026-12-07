@@ -392,7 +392,7 @@ function RowBody({ row, today }: { row: Row; today: string }) {
           <button
             className={`cmdk-check${t.done ? " done" : ""}`}
             aria-label={t.done ? "Reopen" : "Complete"}
-            title={t.done ? "Reopen" : "Complete"}
+            data-tip={t.done ? "Reopen" : "Complete"}
             onClick={(e) => {
               e.stopPropagation()
               void toggleDone(t.id)

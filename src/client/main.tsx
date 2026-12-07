@@ -8,6 +8,7 @@ import { App, ErrorBoundary } from "./App.tsx"
 // Last, so its phone and iPhone rules win over every view's sheet.
 import "./ios.css"
 import "./ios.ts"
+import "./tip.ts"
 
 start()
 createRoot(document.getElementById("root")!).render(

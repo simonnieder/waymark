@@ -77,11 +77,19 @@ input { font: inherit; }
 .rail .phone-only { display: none; }
 .rail .rl { display: none; }
 .thint { display: none; }
-.rail [data-tip]::after { content: attr(data-tip); position: absolute; left: 42px; top: 50%; transform: translate(-4px, -50%);
-  white-space: pre; font: 400 12px/1 var(--sans); letter-spacing: -0.01em; color: var(--ink);
-  background: var(--raised); box-shadow: var(--edge); padding: 7px 9px; border-radius: 8px;
-  opacity: 0; pointer-events: none; transition: opacity 150ms var(--ease), transform 150ms var(--ease); z-index: 30; }
-.rail [data-tip]:hover::after { opacity: 1; transform: translate(0, -50%); }
+.rail { --tip-side: right; }
+/* The one tooltip (tip.ts): any [data-tip] element. Placed with transform; the inner nudge is `translate`. */
+.tip { position: fixed; left: 0; top: 0; z-index: 70; max-width: min(300px, calc(100vw - 12px)); width: max-content;
+  white-space: pre-wrap; overflow-wrap: break-word; font: 400 12px/1.35 var(--sans); letter-spacing: -0.01em; color: var(--ink);
+  background: var(--raised); box-shadow: var(--edge); padding: 5px 9px; border-radius: 8px;
+  opacity: 0; visibility: hidden; pointer-events: none; translate: 0 0;
+  transition: opacity 150ms var(--ease), translate 150ms var(--ease), visibility 0s linear 150ms; }
+.tip[data-side="top"] { translate: 0 4px; }
+.tip[data-side="bottom"] { translate: 0 -4px; }
+.tip[data-side="right"] { translate: -4px 0; }
+.tip[data-side="left"] { translate: 4px 0; }
+.tip.on { opacity: 1; visibility: visible; translate: 0 0; transition: opacity 150ms var(--ease), translate 150ms var(--ease), visibility 0s; }
+@media (prefers-reduced-motion: reduce) { .tip, .tip[data-side] { translate: 0 0; } }
 .rail .conn { width: 6px; height: 6px; border-radius: 50%; margin: 6px 0 8px; background: var(--ink-4); }
 .rail .conn.open { background: var(--ok); box-shadow: 0 0 6px color-mix(in oklab, var(--ok) 60%, transparent); }
 .rail .conn.closed { background: var(--amber); animation: pulse 1.6s var(--ease) infinite; }
@@ -690,7 +698,7 @@ h1 .dim { color: var(--ink-3); }
   .lg-head .lg-name { flex: 1; }
   .dcol .hrs-l .full { display: none; }
   .dcol .hrs-l .ini { display: inline; }
-  .rail [data-tip]::after { display: none; }
+  .rail { --tip-side: top; }
   .rail .conn { position: absolute; top: 10px; right: calc(50% - 4px); margin: 0; width: 5px; height: 5px; }
   .rail .conn.open { display: none; }
 

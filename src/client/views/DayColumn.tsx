@@ -153,7 +153,7 @@ export function DayColumn({ ws, quests, entries, now, today }: Props) {
               aria-checked={filter === c.key}
               className={`fchip${filter === c.key ? " on" : ""}${c.count ? "" : " zero"}`}
               onClick={() => setAimFilter(filter === c.key ? null : c.key)}
-              title={i < 10 ? `${c.key === null ? "Show all" : c.key === "" ? `Tasks without an ${AIM.one}` : c.label}  ${i}` : undefined}
+              data-tip={i < 10 ? `${c.key === null ? "Show all" : c.key === "" ? `Tasks without an ${AIM.one}` : c.label}  ${i}` : undefined}
             >
               {c.key !== null && <i className="fdot" style={{ "--c": c.color ?? "var(--ink-3)" } as CSSProperties} />}
               <span className="fl">{c.key === null ? "All" : c.label}</span>

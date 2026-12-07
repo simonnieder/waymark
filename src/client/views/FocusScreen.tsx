@@ -49,7 +49,7 @@ export function FocusScreen({ ws, quests, entries, today }: { ws: Workspace; que
                 <Glyph quest={q} size={13} />
                 {q ? q.title : NO_AIM}
               </div>
-              <div className="ft" role="button" tabIndex={0} title="Open details" style={{ cursor: "pointer" }} onClick={() => openDetail(t.id)}>
+              <div className="ft" role="button" tabIndex={0} data-tip="Open details" style={{ cursor: "pointer" }} onClick={() => openDetail(t.id)}>
                 {t.title}
               </div>
               <div className={`fclock${isRun ? "" : " rest"}`}>

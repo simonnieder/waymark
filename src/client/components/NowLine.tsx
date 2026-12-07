@@ -58,15 +58,15 @@ export function NowLine({ ws, quests, next, today }: { ws: Workspace; quests: Qu
     const open = () => openDetail(t.id)
     return (
       <div className="nowcard run rise" style={{ "--c": q?.color ?? "var(--ok)" } as CSSProperties} aria-label="Running timer">
-        <div className="nbody" role="button" tabIndex={0} title="Open details" onClick={open} onKeyDown={activate(open)}>
+        <div className="nbody" role="button" tabIndex={0} data-tip="Open details" onClick={open} onKeyDown={activate(open)}>
           <div className="nhead">
-            <span className="pulse" title={q ? q.title : NO_AIM} />
+            <span className="pulse" data-tip={q ? q.title : NO_AIM} />
             <span className="nt">{t.title}</span>
           </div>
-          <div className="nread" title={`${dur(total)} on this task in total`}>
+          <div className="nread" data-tip={`${dur(total)} on this task in total`}>
             <DotClock ms={elapsed} pitch={CLOCK_PITCH} />
             {est !== null && (
-              <span className="nest" title={`Estimate ${dur(est * 60000)}`}>
+              <span className="nest" data-tip={`Estimate ${dur(est * 60000)}`}>
                 <DotBar frac={total / (est * 60000)} n={BAR_DOTS} pitch={CLOCK_PITCH * 1.2} />
                 <span className="nfb">
                   {dur(total)} of {dur(est * 60000)}
@@ -77,7 +77,7 @@ export function NowLine({ ws, quests, next, today }: { ws: Workspace; quests: Qu
           </div>
         </div>
         <kbd className="nkey">S</kbd>
-        <button className="nbig" onClick={() => void toggleTimer(t.id)} title="Stop the timer (S)" aria-label="Stop the timer">
+        <button className="nbig" onClick={() => void toggleTimer(t.id)} data-tip="Stop the timer (S)" aria-label="Stop the timer">
           {STOP}
         </button>
       </div>
@@ -99,7 +99,7 @@ export function NowLine({ ws, quests, next, today }: { ws: Workspace; quests: Qu
   if (!next)
     return (
       <div className="nowcard idle rise">
-        <div className="nbody quiet" title={lastHint}>
+        <div className="nbody quiet" data-tip={lastHint}>
           <div className="nhead">
             <span className="nq">Nothing up next</span>
           </div>
@@ -111,7 +111,7 @@ export function NowLine({ ws, quests, next, today }: { ws: Workspace; quests: Qu
   const open = () => openDetail(next.id)
   return (
     <div className="nowcard idle rise" style={{ "--c": nq?.color ?? "var(--ink-2)" } as CSSProperties}>
-      <div className="nbody" role="button" tabIndex={0} title={lastHint ?? "Open details"} onClick={open} onKeyDown={activate(open)}>
+      <div className="nbody" role="button" tabIndex={0} data-tip={lastHint ?? "Open details"} onClick={open} onKeyDown={activate(open)}>
         <div className="nhead">
           <span className="nq">
             Start “<span className="nt">{next.title}</span>”?
@@ -120,7 +120,7 @@ export function NowLine({ ws, quests, next, today }: { ws: Workspace; quests: Qu
         {idle}
       </div>
       <kbd className="nkey">S</kbd>
-      <button className="nbig" onClick={() => void toggleTimer(next.id)} title={`Start the timer (S)${nq ? ` · ${nq.title}` : ""}`} aria-label={`Start ${next.title}`}>
+      <button className="nbig" onClick={() => void toggleTimer(next.id)} data-tip={`Start the timer (S)${nq ? ` · ${nq.title}` : ""}`} aria-label={`Start ${next.title}`}>
         {PLAY}
       </button>
     </div>

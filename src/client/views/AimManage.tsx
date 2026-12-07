@@ -160,7 +160,7 @@ export function useAimReorder(ids: readonly string[]) {
 
 export function Grip({ quest, onPointerDown }: { quest: Quest; onPointerDown: (e: ReactPointerEvent<HTMLElement>) => void }) {
   return (
-    <span className="aim-grip" onPointerDown={onPointerDown} title="Drag to reorder (or Alt+↑/↓)" aria-hidden="true" data-aim-grip={quest.id}>
+    <span className="aim-grip" onPointerDown={onPointerDown} data-tip="Drag to reorder (or Alt+↑/↓)" aria-hidden="true" data-aim-grip={quest.id}>
       <Icon name="grip" size={14} />
     </span>
   )
@@ -248,7 +248,8 @@ export function AimEditor({ quest }: { quest: Quest }) {
               role="radio"
               aria-checked={quest.icon === ic}
               className="ae-ic"
-              title={ic === DEFAULT_QUEST_ICON ? "Dot glyph" : ic}
+              aria-label={ic === DEFAULT_QUEST_ICON ? "Dot glyph" : ic}
+              data-tip={ic === DEFAULT_QUEST_ICON ? "Dot glyph" : ic}
               style={{ "--c": quest.color } as CSSProperties}
               onClick={() => setIcon(ic)}
             >
@@ -260,7 +261,7 @@ export function AimEditor({ quest }: { quest: Quest }) {
             value={custom || (!preset ? quest.icon : "")}
             placeholder="+"
             aria-label="Custom icon: one emoji or symbol"
-            title="Type or paste one emoji or symbol"
+            data-tip="Type or paste one emoji or symbol"
             onChange={(e) => setCustom(e.target.value)}
             onBlur={() => {
               const ic = cleanIcon(custom)
@@ -335,7 +336,7 @@ export function CompletedAims({ ws, entries }: { ws: Workspace; entries: readonl
               <button className="linkish" onClick={() => void reopenAim(q)}>
                 Reopen
               </button>
-              <button className="ibtn" aria-label={`Delete ${q.title}`} title="Delete…" onClick={() => patch({ deleteId: q.id })}>
+              <button className="ibtn" aria-label={`Delete ${q.title}`} data-tip="Delete…" onClick={() => patch({ deleteId: q.id })}>
                 <Icon name="trash" size={14} />
               </button>
             </div>

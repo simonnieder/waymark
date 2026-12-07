@@ -119,7 +119,7 @@ export function RepeatEditor({
                       className={on ? "on" : undefined}
                       aria-pressed={on}
                       aria-label={WD_LONG[i]}
-                      title={WD_LONG[i]}
+                      data-tip={WD_LONG[i]}
                       onClick={() => change({ ...draft, weekdays: toggleWeekday(draft.weekdays ?? [], i) })}
                     >
                       {l}

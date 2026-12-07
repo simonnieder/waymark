@@ -189,7 +189,7 @@ function Rail({ overlay, pane, setPane, phone }: { overlay: string | null; pane:
   )
   return (
     <nav className="rail" aria-label="Views">
-      <div className="logo" title="Waymark">
+      <div className="logo" data-tip="Waymark">
         <DotLogo pitch={4} />
       </div>
       {btn(searchOpen, `Search  ${MOD_KEY} K`, "Search", openCommandBar, svg(<><circle cx="8" cy="8" r="4.75" /><path d="m11.5 11.5 4 4" /></>), "search-btn nophone")}
@@ -210,7 +210,7 @@ function Rail({ overlay, pane, setPane, phone }: { overlay: string | null; pane:
       <div className="spacer" />
       <span
         className={`conn ${conn}`}
-        title={conn === "open" ? "Live: changes from agents show up here" : conn === "connecting" ? "Connecting…" : "Offline, reconnecting…"}
+        data-tip={conn === "open" ? "Live: changes from agents show up here" : conn === "connecting" ? "Connecting…" : "Offline, reconnecting…"}
       />
       {btn(false, "Theme  T", "Toggle theme", () => toggleTheme(ws.settings.theme), svg(<><circle cx="9" cy="9" r="6.25" /><path d="M9 2.75v12.5A6.25 6.25 0 0 0 9 2.75Z" fill="currentColor" stroke="none" /></>), "theme-btn nophone", "Theme")}
       {btn(settingsOpen, "Settings  ,", "Settings", () => toggleSettings(), svg(<><circle cx="9" cy="9" r="2.3" /><path d="M9 2.5v2M9 13.5v2M15.5 9h-2M4.5 9h-2M13.6 4.4l-1.4 1.4M5.8 12.2l-1.4 1.4M13.6 13.6l-1.4-1.4M5.8 5.8 4.4 4.4" /></>), "nophone")}

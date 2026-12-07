@@ -314,10 +314,10 @@ export function DayCalendar({ ws, quests, entries, now, today }: Props) {
         </span>
         <span className="r num">{total ? dur(total) : "–"}</span>
         <span className="cal-zoom">
-          <button type="button" onClick={() => zoomCalendar(-1)} disabled={zoom <= 0} aria-label="Zoom out" title="Zoom out (−)">
+          <button type="button" onClick={() => zoomCalendar(-1)} disabled={zoom <= 0} aria-label="Zoom out" data-tip="Zoom out (−)">
             −
           </button>
-          <button type="button" onClick={() => zoomCalendar(1)} disabled={zoom >= CAL_ZOOMS.length - 1} aria-label="Zoom in" title="Zoom in (+)">
+          <button type="button" onClick={() => zoomCalendar(1)} disabled={zoom >= CAL_ZOOMS.length - 1} aria-label="Zoom in" data-tip="Zoom in (+)">
             +
           </button>
         </span>
@@ -365,7 +365,7 @@ export function DayCalendar({ ws, quests, entries, now, today }: Props) {
                   style={style}
                   data-entry={it.id}
                   onPointerDown={(e) => onBlockDown(e, it)}
-                  title={`${it.title} · ${minuteLabel(Math.round(it.s), ws.settings.clock24)}–${minuteLabel(Math.round(it.e) % 1440, ws.settings.clock24)} · ${dur((it.e - it.s) * 60000)}`}
+                  data-tip={`${it.title} · ${minuteLabel(Math.round(it.s), ws.settings.clock24)}–${minuteLabel(Math.round(it.e) % 1440, ws.settings.clock24)} · ${dur((it.e - it.s) * 60000)}`}
                 >
                   {it.live && <span className="pulse" />}
                   <span className="ct">{it.title}</span>

@@ -114,7 +114,7 @@ export function GhostLine(props: GhostData & { height?: number; labels?: boolean
                   <div
                     className={`gl-block${b.live ? " live" : ""}${fresh.has(b.id) ? " fresh" : ""}`}
                     style={style}
-                    title={`${b.title} · ${hm(b.s)}–${hm(b.e)} · ${dur((b.e - b.s) * 60000)}`}
+                    data-tip={`${b.title} · ${hm(b.s)}–${hm(b.e)} · ${dur((b.e - b.s) * 60000)}`}
                   />
                   {labels && room > 34 && (
                     <span className={`gl-lbl${b.live ? " live" : ""}`} style={{ left: left + 7, maxWidth: room, top, height: bh, lineHeight: `${bh}px` }}>
@@ -128,7 +128,7 @@ export function GhostLine(props: GhostData & { height?: number; labels?: boolean
               <div
                 key={t.id}
                 className="gl-tick"
-                title={`${t.title} · done ${timeOfDay(dayStart(day) + t.m * 60000)}`}
+                data-tip={`${t.title} · done ${timeOfDay(dayStart(day) + t.m * 60000)}`}
                 style={{ left: x(t.m), top: h * 0.2, height: h * 0.6 }}
               />
             ))}
@@ -184,7 +184,7 @@ export function GhostColumn(props: GhostData & { today: string; span?: [number, 
               <div
                 key={b.id}
                 className={`gl-block v${b.live ? " live" : ""}${fresh.has(b.id) ? " fresh" : ""}`}
-                title={`${b.title} · ${hm(b.s)}–${hm(b.e)} · ${dur((b.e - b.s) * 60000)}`}
+                data-tip={`${b.title} · ${hm(b.s)}–${hm(b.e)} · ${dur((b.e - b.s) * 60000)}`}
                 style={{ "--c": b.color ?? "var(--ink)", top: y(b.s), height: bh } as CSSProperties}
               >
                 {bh >= 15 && <span className="gt">{b.title}</span>}

@@ -128,7 +128,7 @@ function WeekNav({ week, thisWeek, groups }: { week: string; thisWeek: string; g
       </div>
       <div className="rv-legend" aria-label="Legend">
         {groups.map((g) => (
-          <span key={g.key || "other"} title={g.folded.length ? `Also ${g.folded.length} smaller aims` : undefined}>
+          <span key={g.key || "other"} data-tip={g.folded.length ? `Also ${g.folded.length} smaller aims` : undefined}>
             <i className="sw" style={{ "--c": g.color } as CSSProperties} />
             {g.name}
           </span>
@@ -189,7 +189,7 @@ function Figures({ stats: s, nameOf, today }: { stats: WeekStats; nameOf: (id: s
             <i style={{ width: `${Math.min(100, s.targetProgress * 100)}%` }} />
           </div>
         )}
-        <div className="fs" title={s.targetSource === "review" ? "The target in force when this week's review was saved" : "Today's weekly target"}>
+        <div className="fs" data-tip={s.targetSource === "review" ? "The target in force when this week's review was saved" : "Today's weekly target"}>
           {pct === null ? (s.current ? "Click to set a weekly target" : "No weekly target set") : `${pct}% of the target, a guide`}
         </div>
       </div>
@@ -229,7 +229,7 @@ function TargetEdit({ targetMs }: { targetMs: number }) {
   const hours = Math.round((targetMs / 3_600_000) * 10) / 10
   if (!editing)
     return (
-      <button type="button" className="rv-tgt" title="Change the weekly target" onClick={() => setEditing(true)}>
+      <button type="button" className="rv-tgt" data-tip="Change the weekly target" onClick={() => setEditing(true)}>
         {targetMs > 0 ? `of ${h1(targetMs)}` : "set a target"}
       </button>
     )
@@ -769,7 +769,7 @@ function TaskList({ tasks, quests, done }: { tasks: readonly Task[]; quests: Que
               )}
             </span>
             <span className="t">{t.title}</span>
-            {q && <i className="sw" title={q.title} style={{ "--c": q.color } as CSSProperties} />}
+            {q && <i className="sw" data-tip={q.title} style={{ "--c": q.color } as CSSProperties} />}
             <span className="d">{when}</span>
           </div>
         )

@@ -45,7 +45,7 @@ export function Ribbon({ ws, quests, entries, today }: Props) {
             </button>
           )}
         </div>
-        <div className="hrs" title={`Logged on ${AIM.many} this week, against your weekly target`}>
+        <div className="hrs" data-tip={`Logged on ${AIM.many} this week, against your weekly target`}>
           <span className="num">{dur(aimMs)}</span>
           <span className="of num">of {dur(target)}</span>
           <span className="bar">
@@ -83,7 +83,7 @@ function WeekArrow({ dir, sel }: { dir: 1 | -1; sel: string }) {
       className={`wknav${hot ? " hot" : ""}`}
       onClick={page}
       aria-label={dir < 0 ? "Previous week" : "Next week"}
-      title={`${dir < 0 ? "Previous" : "Next"} week  ${dir < 0 ? "[" : "]"}`}
+      data-tip={`${dir < 0 ? "Previous" : "Next"} week  ${dir < 0 ? "[" : "]"}`}
       onDragOver={(e: DragEvent) => {
         if (!drag.taskId) return
         e.preventDefault()
@@ -128,7 +128,7 @@ function DayCol({ ws, quests, entries, day, today, selected, scale }: Props & { 
   const fill = Math.min(1, logged / scale)
 
   return (
-    <button className={cls} onClick={() => setDay(day)} aria-label={tip} aria-pressed={selected} title={tip} {...props}>
+    <button className={cls} onClick={() => setDay(day)} aria-label={tip} aria-pressed={selected} data-tip={tip} {...props}>
       <span className="dl">
         <span className="dn">
           <span className="full">{label.weekdayShort(day)}</span>

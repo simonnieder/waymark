@@ -184,12 +184,12 @@ function Panel({ ws, task: t, quests, entries, now, today }: Props & { task: Tas
         <span className="td-where">
           {where}
           {recurring && (
-            <span className="td-rep" title="Repeats">
+            <span className="td-rep" data-tip="Repeats">
               <Icon name="recurring" size={13} />
             </span>
           )}
         </span>
-        <button className="td-x" aria-label="Close" title="Close (Esc)" onClick={() => closeDetail()}>
+        <button className="td-x" aria-label="Close" data-tip="Close (Esc)" onClick={() => closeDetail()}>
           <Icon name="close" size={16} />
         </button>
       </header>
@@ -298,7 +298,7 @@ function Panel({ ws, task: t, quests, entries, now, today }: Props & { task: Tas
               <button className="chip" onClick={() => discard()}>
                 Discard
               </button>
-              <button className="chip td-primary" disabled={saving} title={`Save (${mac ? "⌘" : "Ctrl"}+Enter)`} onClick={() => void save()}>
+              <button className="chip td-primary" disabled={saving} data-tip={`Save (${mac ? "⌘" : "Ctrl"}+Enter)`} onClick={() => void save()}>
                 Save
               </button>
             </>
@@ -506,7 +506,7 @@ function TimeHistory({ ws, task: t, entries, today, running }: { ws: Workspace; 
                 key={e.id}
                 className={`td-entry${live ? " live" : ""}`}
                 disabled={live || e.id.startsWith("pending-")}
-                title={live ? "Running now" : "Edit this block"}
+                data-tip={live ? "Running now" : "Edit this block"}
                 onClick={(ev) => {
                   const r = ev.currentTarget.getBoundingClientRect()
                   patchView({ cal: { mode: "edit", id: e.id, x: r.right, y: r.top, left: r.left } })

@@ -140,14 +140,14 @@ export function TaskRow({ task: t, quest, running, loggedMs = 0, showAim = true,
       </button>
       {editing ? <TitleEditor task={t} quest={quest} /> : <span className="title">{t.title}</span>}
       {t.seriesId && !editing && (
-        <span className="rglyph" title="Repeats" aria-label="Repeats">
+        <span className="rglyph" data-tip="Repeats" aria-label="Repeats">
           <Icon name="recurring" size={13} />
         </span>
       )}
       {running && <span className="pulse" />}
       {loggedMs >= 60000 && !running && <span className="lg num">{dur(loggedMs)}</span>}
       {t.durationMinutes !== null && !t.done && (
-        <span className="est mono" title={`Estimate ${dur(t.durationMinutes * 60000)}`}>
+        <span className="est mono" data-tip={`Estimate ${dur(t.durationMinutes * 60000)}`}>
           {loggedMs >= 60000 && !running ? "/ " : ""}
           {estimateLabel(t.durationMinutes)}
         </span>
@@ -162,7 +162,7 @@ export function TaskRow({ task: t, quest, running, loggedMs = 0, showAim = true,
         <button
           className="ibtn line del"
           aria-label="Delete task"
-          title="Delete (Del)"
+          data-tip="Delete (Del)"
           tabIndex={-1}
           onClick={(e) => {
             e.stopPropagation()
@@ -341,7 +341,7 @@ function TitleEditor({ task, quest }: { task: Task; quest: Quest | undefined }) 
         tabIndex={-1}
         aria-haspopup="listbox"
         aria-expanded={menu}
-        title={`Change ${AIM.one}`}
+        data-tip={`Change ${AIM.one}`}
         onMouseDown={keep}
         onClick={() => setMenu((m) => !m)}
       >
@@ -352,7 +352,7 @@ function TitleEditor({ task, quest }: { task: Task; quest: Quest | undefined }) 
         className="ibtn line tdel"
         tabIndex={-1}
         aria-label="Delete task"
-        title="Delete task"
+        data-tip="Delete task"
         onMouseDown={keep}
         onClick={(e) => {
           closed.current = true

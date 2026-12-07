@@ -84,12 +84,12 @@ function Aim({ ws, quests, entries, today, quest, max, st, reorder }: Props & { 
         <Glyph quest={quest} size={14} />
         <span className="nm">{quest ? quest.title : NO_AIM}</span>
         {later.length > 0 && <span className="later-n">{later.length} later</span>}
-        <span className="spark" style={{ "--c": quest?.color ?? "var(--ink-3)" } as CSSProperties} title={sparkTip(st.weeks, today)} aria-hidden="true">
+        <span className="spark" style={{ "--c": quest?.color ?? "var(--ink-3)" } as CSSProperties} data-tip={sparkTip(st.weeks, today)} aria-hidden="true">
           {st.weeks.map((ms, i) => (
             <i key={i} className={ms ? "" : "z"} style={{ height: `${ms ? Math.max(12, (ms / max) * 100) : 0}%` }} />
           ))}
         </span>
-        <span className="cnt num" title={goal ? "This week, against the weekly goal" : undefined}>{meta}</span>
+        <span className="cnt num" data-tip={goal ? "This week, against the weekly goal" : undefined}>{meta}</span>
       </button>
       </div>
       <div className="aim-body">
