@@ -12,7 +12,7 @@ import { Planner } from "./planner.ts"
  */
 
 const KEY = "waymark-timer"
-const TICK = "5 minutes"
+const TICK = "1 minute"
 
 interface HarkConfig {
   readonly apiUrl: string
@@ -36,7 +36,7 @@ export function formatElapsed(ms: number): string {
 const clockTime = (t: number) =>
   new Date(t).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false })
 
-/** The Live Activity props for a running timer. */
+/** The Live Activity props for a running timer: task, hours and minutes, aim and plan. */
 export function timerActivity(ws: Workspace, timer: Timer, now: number) {
   const task = ws.tasks.find((t) => t.id === timer.taskId)
   const aim = task?.questId ? ws.quests.find((q) => q.id === task.questId) : undefined
@@ -44,28 +44,28 @@ export function timerActivity(ws: Workspace, timer: Timer, now: number) {
   const estimate = task?.durationMinutes ? task.durationMinutes * 60000 : null
   const left = estimate !== null ? estimate - elapsed : null
   const detail = [
+    aim?.title ?? "Other",
     `since ${clockTime(timer.start)}`,
     left === null ? null : left >= 0 ? `${formatElapsed(left)} left` : `${formatElapsed(-left)} over`,
   ]
     .filter(Boolean)
     .join(" · ")
   return {
-    title: aim?.title ?? "Other",
-    status: `${task?.title || "Timer"} · ${formatElapsed(elapsed)}`,
+    title: task?.title || "Timer",
+    status: formatElapsed(elapsed),
     detail,
-    ...(estimate !== null ? { progress: Math.min(1, elapsed / estimate), style: "ring" } : {}),
+    style: "standard",
     ...(aim && /^#[0-9a-f]{6}$/i.test(aim.color) ? { accentColor: aim.color.toLowerCase() } : {}),
   }
 }
-
-const sameTimer = (a: Timer | null, b: Timer | null) => a?.taskId === b?.taskId && a?.start === b?.start
 
 export const harkBridge = Effect.gen(function* () {
   const config = yield* loadConfig
   if (!config) return yield* Effect.logInfo("Hark: no config, Live Activity off")
   const planner = yield* Planner
 
-  const call = (path: string, method: string, body: unknown) =>
+  /** One Hark API call; true on success. Failures are logged, never raised. */
+  const call = (path: string, method: string, body: unknown, quiet = false) =>
     Effect.tryPromise(async () => {
       const res = await fetch(`${config.apiUrl.replace(/\/$/, "")}${path}`, {
         method,
@@ -74,44 +74,57 @@ export const harkBridge = Effect.gen(function* () {
         signal: AbortSignal.timeout(10_000),
       })
       if (!res.ok) throw new Error(`${method} ${path}: ${res.status} ${await res.text().catch(() => "")}`.slice(0, 300))
-    }).pipe(Effect.catch((e) => Effect.logWarning(`Hark: ${e.cause instanceof Error ? e.cause.message : String(e)}`)))
+      return true
+    }).pipe(
+      Effect.catch((e) =>
+        quiet ? Effect.succeed(false) : Effect.as(Effect.logWarning(`Hark: ${e.cause instanceof Error ? e.cause.message : String(e)}`), false),
+      ),
+    )
 
-  let shown: Timer | null = null
+  /** End and remove from the lock screen right away (a lingering "ended" card looks like a second timer). */
+  const remove = call(`/api/agent/activities/${KEY}/end`, "POST", { dismissAfterSeconds: 0 }, true)
+  const start = (props: object) =>
+    Effect.andThen(remove, call("/api/agent/activities", "POST", { ...props, key: KEY, expiresInSeconds: 8 * 3600 }))
+
+  /** Whether an activity is live on the phone. One card at most: switches update it in place. */
+  let live = false
   const lock = yield* Semaphore.make(1)
 
-  /** Bring the phone in line with the workspace. `tick` refreshes the elapsed time. */
-  const sync = (ws: Workspace, tick: boolean) =>
+  const sync = (ws: Workspace) =>
     lock.withPermits(1)(
       Effect.gen(function* () {
-        const now = Date.now()
-        const timer = ws.timer
-        if (!timer) {
-          if (shown) {
-            shown = null
-            yield* call(`/api/agent/activities/${KEY}/end`, "POST", { status: "Stopped", dismissAfterSeconds: 60 })
+        if (!ws.timer) {
+          if (live) {
+            live = false
+            yield* remove
           }
           return
         }
-        const props = timerActivity(ws, timer, now)
-        if (!sameTimer(shown, timer)) {
-          shown = timer
-          yield* call("/api/agent/activities", "POST", { ...props, key: KEY, replace: true, expiresInSeconds: 8 * 3600 })
-        } else if (tick) {
-          yield* call(`/api/agent/activities/${KEY}`, "PATCH", props)
-        }
+        const props = timerActivity(ws, ws.timer, Date.now())
+        live = (live && (yield* call(`/api/agent/activities/${KEY}`, "PATCH", props, true))) || (yield* start(props))
       }),
     )
 
   yield* Effect.logInfo("Hark: Live Activity on")
   const sub = yield* planner.changes
-  yield* sync(yield* planner.workspace, false)
+  let lastTimer: string | null = null
+  const timerKey = (ws: Workspace) => (ws.timer ? `${ws.timer.taskId}@${ws.timer.start}` : null)
+  const first = yield* planner.workspace
+  lastTimer = timerKey(first)
+  if (first.timer) yield* sync(first)
+  else yield* remove
   yield* Effect.forkScoped(
     Effect.gen(function* () {
-      while (true) yield* sync(yield* PubSub.take(sub), false)
+      while (true) {
+        const ws = yield* PubSub.take(sub)
+        if (timerKey(ws) === lastTimer) continue
+        lastTimer = timerKey(ws)
+        yield* sync(ws)
+      }
     }),
   )
   yield* Effect.forkScoped(
-    Effect.flatMap(planner.workspace, (ws) => (ws.timer ? sync(ws, true) : Effect.void)).pipe(
+    Effect.flatMap(planner.workspace, (ws) => (ws.timer ? sync(ws) : Effect.void)).pipe(
       Effect.delay(TICK),
       Effect.repeat(Schedule.forever),
     ),

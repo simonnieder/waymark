@@ -17,26 +17,19 @@ test("formatElapsed", () => {
   assert.equal(formatElapsed(65 * MIN), "1h 05m")
 })
 
-test("timerActivity with estimate shows a ring and time left", () => {
-  const a = timerActivity(ws(60, "q1"), { taskId: "t1", start: 0 }, 15 * MIN)
-  assert.equal(a.title, "Math")
-  assert.equal(a.status, "Proofs · 15m")
-  assert.match(a.detail, /45m left$/)
-  assert.equal(a.progress, 0.25)
-  assert.equal(a.style, "ring")
+test("timerActivity: task, hours and minutes, aim and time left", () => {
+  const a = timerActivity(ws(60, "q1"), { taskId: "t1", start: 0 }, 75 * MIN)
+  assert.equal(a.title, "Proofs")
+  assert.equal(a.status, "1h 15m")
+  assert.match(a.detail, /^Math · since \d\d:\d\d · 15m over$/)
+  assert.equal(a.style, "standard")
+  assert.equal("progress" in a, false)
   assert.equal(a.accentColor, "#7d8cf5")
 })
 
 test("timerActivity without aim or estimate is plain Other", () => {
-  const a = timerActivity(ws(null, null), { taskId: "t1", start: 0 }, 90 * MIN)
-  assert.equal(a.title, "Other")
-  assert.equal(a.status, "Proofs · 1h 30m")
-  assert.equal(a.progress, undefined)
+  const a = timerActivity(ws(null, null), { taskId: "t1", start: 0 }, 20 * MIN)
+  assert.equal(a.status, "20m")
+  assert.match(a.detail, /^Other · since \d\d:\d\d$/)
   assert.equal(a.accentColor, undefined)
-})
-
-test("timerActivity over estimate", () => {
-  const a = timerActivity(ws(30, "q1"), { taskId: "t1", start: 0 }, 40 * MIN)
-  assert.match(a.detail, /10m over$/)
-  assert.equal(a.progress, 1)
 })
