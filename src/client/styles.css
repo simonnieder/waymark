@@ -391,11 +391,11 @@ kbd { font: 400 11px/1 var(--mono); color: var(--ink-2); padding: 3px 5px; borde
 .main { flex: 1; display: flex; flex-direction: column; gap: 12px; min-width: 0; position: relative; z-index: 1; }
 /* day ribbon: one strip, Monday–Sunday, hairline columns */
 .ribbon { display: flex; align-items: stretch; height: 58px; flex: none; padding: 0 4px; }
-.days { flex: 1; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr); min-width: 0; }
-.dcol { all: unset; box-sizing: border-box; cursor: pointer; position: relative; min-width: 0; padding: 9px 12px 8px; margin: 5px 0; border-radius: 9px;
+.days { flex: 1; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); column-gap: 6px; grid-template-rows: minmax(0, 1fr); min-width: 0; }
+.dcol { all: unset; box-sizing: border-box; cursor: pointer; position: relative; min-width: 0; padding: 9px 12px 8px; margin: 5px 0; border-radius: 9px; background: color-mix(in oklab, var(--ink) 2.5%, transparent);
   display: flex; flex-direction: column; justify-content: space-between; gap: 6px; transition: background 150ms var(--ease), box-shadow 150ms var(--ease); }
 .dcol + .dcol::before { content: none; }
-.dcol:hover { background: color-mix(in oklab, var(--ink) 3.5%, transparent); }
+.dcol:hover { background: color-mix(in oklab, var(--ink) 4.5%, transparent); }
 .dcol:focus-visible { box-shadow: inset 0 0 0 1.5px var(--line-lit); }
 .dcol.sel { background: color-mix(in oklab, var(--ink) 7%, transparent); }
 .dcol.sel::before, .dcol.sel + .dcol::before { opacity: 0; }
@@ -650,6 +650,7 @@ h1 .dim { color: var(--ink-3); }
   .rail .logo { margin-bottom: 6px; }
   .ribbon { height: 66px; padding: 0 2px; }
   .wknav { width: 22px; }
+  .days { column-gap: 3px; }
   .dcol { padding: 5px 3px 5px; margin: 3px 0; align-items: center; }
   .dcol .dl { flex-direction: column; align-items: center; gap: 1px; }
   .dcol { gap: 4px; }
