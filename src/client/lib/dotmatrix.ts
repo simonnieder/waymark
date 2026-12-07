@@ -70,3 +70,25 @@ export function barRow(frac: number, n: number): string {
   const lit = Math.max(0, Math.min(n, Math.floor((Number.isFinite(frac) ? frac : 0) * n)))
   return "1".repeat(lit) + "0".repeat(n - lit)
 }
+
+export interface DotGeometry {
+  /** Cell size in CSS pixels (a whole number of device pixels). */
+  pitch: number
+  /** Dot size in CSS pixels (a whole number of device pixels, at least one smaller than the cell). */
+  size: number
+  /** Offset of the dot inside its cell in CSS pixels, on the device-pixel grid. */
+  inset: number
+}
+
+/**
+ * Snap a dot grid to device pixels so small readouts stay crisp: the cell is at least 3 device
+ * pixels, the dot a whole number of device pixels with at least one pixel of gap, and every dot
+ * edge lands on a pixel boundary (no anti-aliased smear between neighbours).
+ */
+export function dotGeometry(pitch: number, dpr: number): DotGeometry {
+  const d = dpr > 0 && Number.isFinite(dpr) ? dpr : 1
+  const cell = Math.max(3, Math.round(pitch * d))
+  const dot = Math.min(cell - 1, Math.max(1, Math.round(cell * 0.76)))
+  const inset = Math.floor((cell - dot) / 2)
+  return { pitch: cell / d, size: dot / d, inset: inset / d }
+}

@@ -16,7 +16,10 @@ import { dayDistance, dur } from "../lib/format.ts"
 import { dayLog, daySummary, type LogGroup } from "../lib/daylog.ts"
 import { activeQuests, dayBounds, msBetween, type QuestMap, taskLoggedMs, tasksOn } from "../lib/derive.ts"
 import { patchView, setAimFilter, useView } from "../state.ts"
-import { AIM, NO_AIM } from "../words.ts"
+import { AIM, cap, NO_AIM } from "../words.ts"
+import { moveTask } from "../lib/actions.ts"
+import { openDetail } from "../lib/detail.ts"
+import { allDoneOn, laterSuggestions } from "../lib/suggest.ts"
 
 interface Props {
   ws: Workspace
@@ -183,6 +186,7 @@ export function DayColumn({ ws, quests, entries, now, today }: Props) {
             ))}
           </div>
           <QuickAdd day={d} shortcut placeholder={`Add to ${addWord} · #${AIM.one} @day`} />
+          {allDoneOn(ws, d, today, filter) && <LaterPicks tasks={laterSuggestions(ws, d, today, filter)} quests={quests} day={d} today={today} addWord={addWord} />}
         </>
       )}
 
@@ -209,6 +213,31 @@ export function DayColumn({ ws, quests, entries, now, today }: Props) {
       <DayReflection key={d} ws={ws} day={d} today={today} />
 
       <AgentLine />
+    </div>
+  )
+}
+
+/** Once a day is all done: a few tasks from later and the coming days, each one tap from joining the day. */
+function LaterPicks({ tasks, quests, day, today, addWord }: { tasks: Task[]; quests: QuestMap; day: string; today: string; addWord: string }) {
+  if (!tasks.length) return null
+  return (
+    <div className="laterpicks rise">
+      <p className="lp-head">All done. Pick something from later?</p>
+      {tasks.map((t) => {
+        const q = quests.get(t.questId ?? "")
+        return (
+          <div key={t.id} className="lp-row" style={{ "--c": q?.color ?? "var(--ink-3)" } as CSSProperties}>
+            <i className="adot" title={q ? q.title : NO_AIM} />
+            <button className="lp-t linkish" onClick={() => openDetail(t.id)} title="Open details">
+              {t.title}
+            </button>
+            {t.day && <span className="lp-when">{relativeDay(t.day, today)}</span>}
+            <button className="chip lp-add" onClick={() => void moveTask(t.id, day, { toEnd: true, undoToast: true })} title={`Move to ${addWord}`} aria-label={`Move ${t.title} to ${addWord}`}>
+              {cap(addWord)}
+            </button>
+          </div>
+        )
+      })}
     </div>
   )
 }

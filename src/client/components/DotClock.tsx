@@ -1,4 +1,4 @@
-import { barRow, layoutText, ledClockText, ledIdleText, LOGO, type Rows } from "../lib/dotmatrix.ts"
+import { barRow, dotGeometry, layoutText, ledClockText, ledIdleText, LOGO, type Rows } from "../lib/dotmatrix.ts"
 
 /**
  * Dot-matrix drawing, for time readouts and the logo only (never icons or buttons).
@@ -20,18 +20,26 @@ export function DotMatrix({
   /** Extra class for the dot at column x, row y (lit or not). */
   dotClass?: (x: number, y: number, on: boolean) => string | undefined
 }) {
-  // Snap the pitch to whole device pixels (at least 2), so small readouts stay crisp on 2x/3x screens.
-  const dpr = typeof window === "undefined" ? 1 : window.devicePixelRatio || 1
-  const p = Math.max(2, Math.round(pitch * dpr)) / dpr
+  // Dots sit on the device-pixel grid (whole-pixel cells and dots), so small readouts stay crisp on 1x/2x/3x screens.
+  const { pitch: p, size, inset } = dotGeometry(pitch, typeof window === "undefined" ? 1 : window.devicePixelRatio || 1)
   const h = rows.length
   const w = rows[0]?.length ?? 0
-  const r = p * 0.38
   const dots = []
   for (let y = 0; y < h; y++)
     for (let x = 0; x < w; x++) {
       const on = rows[y][x] === "1"
       const extra = dotClass?.(x, y, on)
-      dots.push(<circle key={y * w + x} cx={x * p + p / 2} cy={y * p + p / 2} r={r} className={`${on ? "on" : "off"}${extra ? ` ${extra}` : ""}`} />)
+      dots.push(
+        <rect
+          key={y * w + x}
+          x={x * p + inset}
+          y={y * p + inset}
+          width={size}
+          height={size}
+          rx={size / 2}
+          className={`${on ? "on" : "off"}${extra ? ` ${extra}` : ""}`}
+        />,
+      )
     }
   return (
     <svg

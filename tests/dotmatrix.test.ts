@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { barRow, FONT, layoutText, ledClockText, ledIdleText, LOGO } from "../src/client/lib/dotmatrix.ts"
+import { barRow, dotGeometry, FONT, layoutText, ledClockText, ledIdleText, LOGO } from "../src/client/lib/dotmatrix.ts"
 
 test("every digit is 5×7 and the colon is one column", () => {
   for (const ch of "0123456789") {
@@ -54,4 +54,21 @@ test("progress bar lights floor(frac·n) dots and clamps", () => {
   assert.equal(barRow(1.6, 4), "1111")
   assert.equal(barRow(-1, 3), "000")
   assert.equal(barRow(Number.NaN, 3), "000")
+})
+
+test("dot geometry snaps to device pixels and keeps a gap", () => {
+  for (const dpr of [1, 1.5, 2, 3])
+    for (const pitch of [1, 1.5, 2, 2.5, 3, 4, 9, 14]) {
+      const g = dotGeometry(pitch, dpr)
+      const cell = g.pitch * dpr
+      const dot = g.size * dpr
+      const inset = g.inset * dpr
+      for (const v of [cell, dot, inset]) assert.ok(Math.abs(v - Math.round(v)) < 1e-9, `${pitch}@${dpr}: ${v}`)
+      assert.ok(cell >= 3, `${pitch}@${dpr} cell ${cell}`)
+      assert.ok(dot >= 1 && dot <= cell - 1, `${pitch}@${dpr} dot ${dot}`)
+      assert.ok(inset + dot <= cell)
+    }
+  assert.deepEqual(dotGeometry(2, 1), { pitch: 3, size: 2, inset: 0 })
+  assert.deepEqual(dotGeometry(2, 2), { pitch: 2, size: 1.5, inset: 0 })
+  assert.equal(dotGeometry(1, 0).pitch, 3)
 })

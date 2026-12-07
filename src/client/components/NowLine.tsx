@@ -12,8 +12,8 @@ import { DotBar, DotClock, DotIdle } from "./DotClock.tsx"
 const BAR_DOTS = 24
 /** Dot pitch for the running clock (7 rows, about 17px tall). */
 const CLOCK_PITCH = 2.5
-/** Dot pitch for the dim idle counter. */
-const IDLE_PITCH = 1.5
+/** Dot pitch for the dim idle counter: smaller than the clock, still 3+ device pixels per dot. */
+const IDLE_PITCH = 2
 
 const PLAY = (
   <svg viewBox="0 0 20 20" aria-hidden>
