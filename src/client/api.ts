@@ -1,6 +1,7 @@
 import type { Command, CommandResult } from "../shared/commands.ts"
 import type { Entry, Quest, Task, Workspace } from "../shared/domain.ts"
 import { addDays, startOfWeek, toDay } from "../shared/dates.ts"
+import { widenRange } from "./lib/range.ts"
 import { timerStart } from "../shared/entries.ts"
 import { liveGoals } from "../shared/review.ts"
 import { createStore, useStore } from "./lib/createStore.ts"
@@ -90,7 +91,7 @@ function scheduleFetch(delay = 60) {
 /** Make sure recurring copies are materialized for [from, to]. Widens the loaded window if needed. */
 export function ensureRange(from: string, to: string) {
   if (from >= range.from && to <= range.to) return
-  range = { from: from < range.from ? addDays(from, -14) : range.from, to: to > range.to ? addDays(to, 30) : range.to }
+  range = widenRange(range, from, to)
   scheduleFetch(0)
 }
 

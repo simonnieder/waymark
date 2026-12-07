@@ -357,8 +357,12 @@ kbd { font: 400 11px/1 var(--mono); color: var(--ink-2); padding: 3px 5px; borde
 .wov h2 { margin: 0; font-weight: 500; font-size: 24px; letter-spacing: -0.02em; }
 .wov h2 .dim, .drawer h2 .dim, .sheet h2 .dim { color: var(--ink-3); }
 .wov .wsub { color: var(--muted); font-size: 13px; }
-.wov .wesc { all: unset; cursor: pointer; margin-left: auto; color: var(--ink-3); font-size: 12px; display: flex; gap: 6px; align-items: center; }
-.wgrid { flex: 1; display: grid; grid-template-columns: repeat(7, minmax(140px, 1fr)); gap: 6px; min-height: 0; overflow-x: auto; scrollbar-width: thin; }
+.wov .wact { margin-left: auto; display: flex; gap: 14px; align-items: center; align-self: center; }
+.wov .wesc { all: unset; cursor: pointer; color: var(--ink-3); font-size: 12px; display: flex; gap: 6px; align-items: center; }
+.wgrid { flex: 1; position: relative; min-height: 0; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: thin; }
+.wtrack { position: relative; height: 100%; }
+.wgrid .wcol { position: absolute; top: 0; bottom: 0; }
+.wcol.sel:not(.today) .wch b { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--ink-3); }
 .wcol { display: flex; flex-direction: column; min-height: 0; transition: box-shadow 150ms var(--ease), background 150ms var(--ease); }
 .wcol.past { background: var(--fill-soft); box-shadow: none; }
 .wcol.over { box-shadow: var(--edge), inset 0 0 0 1.5px var(--ink); }
@@ -728,7 +732,7 @@ h1 .dim { color: var(--ink-3); }
   .drawer::before { content: ""; position: absolute; top: 7px; left: 50%; width: 36px; height: 4px; margin-left: -18px; border-radius: 4px; background: var(--ink-4); }
   .drawer .dh { padding-top: 24px; }
   .wov { inset: max(4px, calc(var(--sa-t) - 6px)) calc(var(--sa-r) + 4px) calc(var(--bar) + 4px) calc(var(--sa-l) + 4px); }
-  .wgrid { grid-template-columns: repeat(7, minmax(150px, 82vw)); scroll-snap-type: x mandatory; }
+  .wgrid { scroll-snap-type: x mandatory; }
   .wcol { scroll-snap-align: start; }
   .focus { bottom: var(--bar); padding-top: calc(var(--sa-t) + 16px); }
   .focus .fesc { top: calc(var(--sa-t) + 14px); }
