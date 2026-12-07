@@ -1,6 +1,6 @@
 import type { Command } from "../../shared/commands.ts"
 import type { Quest, RecurrenceRule, Task } from "../../shared/domain.ts"
-import { parseQuickAdd } from "./quickAdd.ts"
+import { parseQuickAdd } from "../../shared/quickAdd.ts"
 import { draftOf, type RuleDraft, sameDraft } from "./repeat.ts"
 
 /**

@@ -1,5 +1,5 @@
 import { addDays, diffDays, startOfWeek, weekdayIndex } from "../../shared/dates.ts"
-import { parseDayToken } from "./quickAdd.ts"
+import { parseDayToken } from "../../shared/quickAdd.ts"
 
 /**
  * Pure logic behind the ⌘K command bar: scoring a query against an item's text,

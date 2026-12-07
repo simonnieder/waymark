@@ -2,7 +2,7 @@ import { addDays, formatDuration, relativeDay, toDay } from "../../shared/dates.
 import type { Task, Workspace } from "../../shared/domain.ts"
 import { data, send, undo } from "../api.ts"
 import { toast } from "../ui.ts"
-import { type Overrides, parseQuickAdd } from "./quickAdd.ts"
+import { type Overrides, parseQuickAdd, quickAddCommand } from "../../shared/quickAdd.ts"
 import { deletedMessage } from "./swipe.ts"
 import { askDeleteScope, patchView, view as vstate } from "../state.ts"
 
@@ -136,21 +136,16 @@ export async function quickAdd(
   const w = ws()
   if (!w) return null
   const today = toDay()
-  const active = w.quests.filter((q) => q.status === "active")
-  const p = parseQuickAdd(input, active, today, overrides)
-  // Just `#genai`: the task is named after the aim.
-  if (!p.title && p.questId) p.title = w.quests.find((q) => q.id === p.questId)?.title ?? ""
-  if (!p.title) return null
-  let day = p.day !== undefined ? p.day : target.day
-  if (day !== null && day < today) day = today
-  const questId = p.questId !== undefined ? p.questId : (target.questId ?? null)
-  const r = await send({ _tag: "AddTask", title: p.title, day, questId, ...(p.estimate !== undefined ? { durationMinutes: p.estimate } : {}) })
+  const command = quickAddCommand(input, w.quests, today, target, overrides)
+  if (!command) return null
+  const { day, questId } = command
+  const r = await send(command)
   if (!r.ok) return null
-  const off = day !== target.day || (p.questId !== undefined && p.questId !== (target.questId ?? null))
+  const off = day !== target.day || questId !== (target.questId ?? null)
   if (off) {
     const aim = questId ? w.quests.find((q) => q.id === questId)?.title : null
     // No undo prompt: the task left the list on screen, so this only says where it went.
-    toast(`Added ${quote(p)} to ${lower(dayWord(day, today))}${aim ? ` · ${aim}` : ""}`)
+    toast(`Added ${quote(command)} to ${lower(dayWord(day, today))}${aim ? ` · ${aim}` : ""}`)
   }
   return r.createdId ?? null
 }

@@ -5,10 +5,10 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js"
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js"
 import { Effect, Layer } from "effect"
 import { serveHttp } from "../src/server/http.ts"
-import { plannerLayer } from "../src/server/planner.ts"
+import { plannerLayer, type CommandOk } from "../src/server/planner.ts"
 import { emptyWorkspace } from "../src/server/seed.ts"
 import { memoryStore } from "../src/server/store.ts"
-import { toDay } from "../src/shared/dates.ts"
+import { addDays, toDay, weekdayIndex } from "../src/shared/dates.ts"
 import type { Workspace } from "../src/shared/domain.ts"
 
 /** Start the real HTTP server on a random port over an in-memory workspace and run `scenario`. */
@@ -107,6 +107,47 @@ test("MCP over HTTP: tools/list, add_task then list_tasks, live SSE update", () 
       assert.ok(!undo.isError)
       const after = await client.callTool({ name: "list_tasks", arguments: {} })
       assert.equal((after.structuredContent as { total: number }).total, 0)
+    } finally {
+      await client.close()
+    }
+  }))
+
+test("MCP quick_add shares the planner's aim, date and estimate syntax", () =>
+  withServer(async (base) => {
+    const client = new Client({ name: "test", version: "0" })
+    await client.connect(new StreamableHTTPClientTransport(new URL(`${base}/mcp`)))
+    try {
+      assert.ok((await client.listTools()).tools.some((tool) => tool.name === "quick_add"))
+      const aim = await client.callTool({ name: "add_quest", arguments: { title: "Deep Work" } })
+      assert.ok(!aim.isError, JSON.stringify(aim.content))
+      const questId = (aim.structuredContent as CommandOk | undefined)?.createdId
+      assert.ok(questId)
+      const today = toDay()
+      const cases = [
+        ["#deepwork", "Deep Work", null, null],
+        ["#deepwork @tomorrow ~1h30", "Deep Work", addDays(today, 1), 90],
+        ["@next week #deepwork Read chapter ~45m", "Read chapter", addDays(today, 7 - weekdayIndex(today)), 45],
+        ["Review notes #deepwork @today", "Review notes", today, null],
+        ["Revise #deepwork @now", "Revise", today, null],
+        ["Make outline #deepwork @mon", "Make outline", addDays(today, 7 - weekdayIndex(today)), null],
+      ] as const
+      const expected = new Map<string, [string, string | null, number | null, string]>()
+      for (const [text, title, day, durationMinutes] of cases) {
+        const result = await client.callTool({ name: "quick_add", arguments: { text } })
+        assert.ok(!result.isError, JSON.stringify(result.content))
+        const id = (result.structuredContent as CommandOk | undefined)?.createdId
+        assert.ok(id)
+        expected.set(id, [title, day, durationMinutes, questId])
+      }
+
+      const invalid = await client.callTool({ name: "quick_add", arguments: { text: "@today ~30m" } })
+      assert.equal(invalid.isError, true)
+      const list = await client.callTool({ name: "list_tasks", arguments: {} })
+      const { tasks } = list.structuredContent as { tasks: Workspace["tasks"] }
+      assert.equal(tasks.length, expected.size)
+      for (const task of tasks) {
+        assert.deepEqual([task.title, task.day, task.durationMinutes, task.questId], expected.get(task.id))
+      }
     } finally {
       await client.close()
     }

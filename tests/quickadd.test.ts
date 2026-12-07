@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import type { Quest } from "../src/shared/domain.ts"
-import { clearOverride, dropToken, estimateLabel, matchAim, parseEstimate, parseQuickAdd, rankAims, typedKinds } from "../src/client/lib/quickAdd.ts"
+import { clearOverride, dropToken, estimateLabel, matchAim, parseEstimate, parseQuickAdd, rankAims, typedKinds } from "../src/shared/quickAdd.ts"
 
 const q = (id: string, title: string): Quest => ({ id, title, description: "", color: "#888888", icon: "◆", status: "active", order: 0, createdAt: 0, completedAt: null })
 const aims = [q("a1", "ase"), q("a2", "ai-sem"), q("a3", "discrmath"), q("a4", "Deep work")]

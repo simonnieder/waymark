@@ -1,6 +1,6 @@
 import { type CSSProperties, type PointerEvent as RPointerEvent, useEffect, useRef, useState } from "react"
 import { dur } from "../lib/format.ts"
-import { estimateLabel } from "../lib/quickAdd.ts"
+import { estimateLabel } from "../../shared/quickAdd.ts"
 import type { Quest, Task } from "../../shared/domain.ts"
 import { isPendingId } from "../api.ts"
 import { deleteTask, editTask, setTaskAim, toggleDone, toggleTimer } from "../lib/actions.ts"

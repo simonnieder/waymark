@@ -27,7 +27,7 @@ import {
   parseQuickAdd,
   rankAims,
   typedKinds,
-} from "../lib/quickAdd.ts"
+} from "../../shared/quickAdd.ts"
 import { patchView } from "../state.ts"
 import { registerQuickAdd } from "../ui.ts"
 import { AIM, cap, NO_AIM } from "../words.ts"

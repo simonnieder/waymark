@@ -1,5 +1,5 @@
-import type { Quest, Task } from "../../shared/domain.ts"
-import { addDays, toDay, weekdayIndex } from "../../shared/dates.ts"
+import type { Quest, Task } from "./domain.ts"
+import { addDays, toDay, weekdayIndex } from "./dates.ts"
 
 const WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
 
@@ -156,6 +156,27 @@ export function parseQuickAdd(input: string, quests: readonly Quest[], today = t
   if (overrides.day !== undefined) out.day = overrides.day
   if (overrides.estimate !== undefined) out.estimate = overrides.estimate
   return out
+}
+
+/** Build the same command for quick-add in the planner and over MCP. */
+export function quickAddCommand(
+  input: string,
+  quests: readonly Quest[],
+  today: string,
+  target: { day: string | null; questId?: string | null },
+  overrides: Overrides = {},
+) {
+  const parsed = parseQuickAdd(input, quests.filter((q) => q.status === "active"), today, overrides)
+  const title = parsed.title || quests.find((q) => q.id === parsed.questId)?.title
+  if (!title) return null
+  const day = parsed.day !== undefined ? parsed.day : target.day
+  return {
+    _tag: "AddTask" as const,
+    title,
+    day: day !== null && day < today ? today : day,
+    questId: parsed.questId !== undefined ? parsed.questId : (target.questId ?? null),
+    ...(parsed.estimate !== undefined ? { durationMinutes: parsed.estimate } : {}),
+  }
 }
 
 /** Which kinds the typed text (not the overrides) sets. */

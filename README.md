@@ -109,16 +109,18 @@ curl -N localhost:5180/api/events
 
 ### MCP
 
-The MCP endpoint and the UI share one Planner, so changes an agent makes show up in an open browser straight away. There are 30 tools:
+The MCP endpoint and the UI share one Planner, so changes an agent makes show up in an open browser straight away. Tools include:
 
 - Reading: `get_overview`, `list_tasks`, `get_day`, `get_week`, `get_hours`, `list_entries`, `list_quests`, `get_settings`.
-- Tasks: `add_task`, `update_task`, `complete_task`, `reopen_task`, `move_task`, `delete_task`, `set_recurrence`.
+- Tasks: `quick_add`, `add_task`, `update_task`, `complete_task`, `reopen_task`, `move_task`, `delete_task`, `set_recurrence`.
 - Quests: `add_quest`, `update_quest`, `complete_quest`, `reorder_quests`, `delete_quest`.
 - Time: `start_timer`, `stop_timer`, `log_time`, `update_entry`, `delete_entry`.
 - Review: `review_day`, `review_week`, `set_reflection`.
 - Other: `update_settings`, `undo`.
 
 Days accept `today`, `tomorrow`, `yesterday`, a weekday name or `YYYY-MM-DD`. Times accept `HH:MM`. Quests can be given by id or title. Every mutating tool builds a `Command` and decodes it exactly as the HTTP API does.
+
+`quick_add` accepts text such as `Read chapter #study @next week ~45m`. With a matching aim and no title, it uses the aim's name. Omit the date to add to the backlog.
 
 Claude Code (HTTP, preferred):
 

@@ -4,6 +4,7 @@ import { Cause, type Context, Data, Effect, Exit } from "effect"
 import { z } from "zod"
 import { addDays, dayStart, formatDuration, minuteLabel, startOfWeek, timeOfDay, toDay, weekdayIndex } from "../shared/dates.ts"
 import type { Entry, Quest, Task, Workspace } from "../shared/domain.ts"
+import { quickAddCommand } from "../shared/quickAdd.ts"
 import { describe as describeRule } from "../shared/recurrence.ts"
 import type { DecodeError, PlannerError } from "./errors.ts"
 import { Planner } from "./planner.ts"
@@ -350,6 +351,20 @@ export function createMcpServer(context: Context.Context<Planner>): McpServer {
   )
 
   // ---- Tasks ---------------------------------------------------------------
+
+  tool(
+    "quick_add",
+    "Create one task from Waymark quick-add text. Put #aim, @day and ~estimate at either end of the title, e.g. 'Read chapter #study @tomorrow ~45m'. A bare #aim uses the aim's title. Use @today, @now, @tomorrow, @next week, a weekday like @fri or a date. With no day token the task goes into the backlog.",
+    { text: z.string().trim().min(1) },
+    ({ text }) =>
+      Effect.gen(function* () {
+        const { today, ws } = yield* env
+        const command = quickAddCommand(text, ws.quests, today, { day: null })
+        if (!command) return yield* new InputError({ message: "Give a task title or a matching #aim." })
+        return yield* commandThen(command, (w, id) => `Added ${taskLine(id)(w)}`)
+      }),
+    { destructiveHint: false },
+  )
 
   tool(
     "add_task",
