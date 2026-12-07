@@ -5,10 +5,12 @@ import { MOD_KEY } from "./CommandBar.tsx"
 export const SHORTCUTS: Array<[string, string[]]> = [
   ["Search, commands, go to a date", [MOD_KEY, "K"]],
   ["Previous or next day", ["←", "→"]],
+  ["Previous or next day (vim)", ["H", "L"]],
   ["Move between tasks", ["J", "K"]],
   ["Complete", ["Space"]],
   ["Start or stop timer", ["S"]],
   ["Push task a day later or earlier", ["Shift", "→", "←"]],
+  ["Push task (vim)", ["Shift", "L", "H"]],
   ["Move task", ["M", "1–4", "L"]],
   ["Open task details", ["Enter"]],
   ["Rename task inline", ["E"]],

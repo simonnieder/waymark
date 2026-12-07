@@ -285,16 +285,18 @@ function useKeyboard() {
         scrollSelIntoView(next)
       }
 
-      if ((k === "ArrowRight" || k === "ArrowLeft") && ev.shiftKey) {
+      if ((k === "ArrowRight" || k === "ArrowLeft" || lower === "h" || lower === "l") && ev.shiftKey) {
         ev.preventDefault()
-        if (sel && !sel.done) nudge(sel.id, k === "ArrowRight" ? 1 : -1)
+        if (sel && !sel.done) nudge(sel.id, k === "ArrowRight" || lower === "l" ? 1 : -1)
         return
       }
       switch (lower) {
         case "ArrowLeft":
+        case "h":
           setDay(addDays(s.day, -1))
           break
         case "ArrowRight":
+        case "l":
           setDay(addDays(s.day, 1))
           break
         case "w":
