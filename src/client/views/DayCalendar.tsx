@@ -7,7 +7,7 @@ import { updateEntry } from "../lib/actions.ts"
 import { entriesOnDay, type QuestMap } from "../lib/derive.ts"
 import { gapAround } from "../../shared/entries.ts"
 import { PhoneTools } from "../components/PhoneTools.tsx"
-import { patchView, useView } from "../state.ts"
+import { CAL_ZOOMS, patchView, useView, zoomCalendar } from "../state.ts"
 import { startHold } from "../lib/hold.ts"
 import { ledClockText } from "../lib/dotmatrix.ts"
 
@@ -24,9 +24,6 @@ import { ledClockText } from "../lib/dotmatrix.ts"
 /** Long-press before a touch picks up a block or starts a new one, ms. */
 export const CAL_HOLD_MS = 400
 
-const HOUR = 48
-const PX = HOUR / 60
-const SNAP = 15
 const FIRST_HOUR = 6
 const TIMER_ID = "__timer__"
 const DRAFT_ID = "__draft__"
@@ -57,10 +54,14 @@ type Drag = (
   | { kind: "resize"; id: string; s0: number; e0: number; m0: number; s: number; e: number }
 ) & { lift?: boolean }
 
-const snap = (m: number) => Math.round(m / SNAP) * SNAP
-const floorSnap = (m: number) => Math.floor(m / SNAP) * SNAP
-
 export function DayCalendar({ ws, quests, entries, now, today }: Props) {
+  const zoom = useView((s) => s.calZoom)
+  const HOUR = CAL_ZOOMS[zoom] ?? 48
+  const PX = HOUR / 60
+  // Zoomed in far enough to see 5-minute steps, drags snap to them.
+  const SNAP = HOUR >= 160 ? 5 : 15
+  const snap = (m: number) => Math.round(m / SNAP) * SNAP
+  const floorSnap = (m: number) => Math.floor(m / SNAP) * SNAP
   const day = useView((s) => s.day)
   const pop = useView((s) => s.cal)
   const filter = useView((s) => s.aimFilter)
@@ -141,6 +142,17 @@ export function DayCalendar({ ws, quests, entries, now, today }: Props) {
     ro.observe(el)
     return () => ro.disconnect()
   }, [day])
+
+  // Zooming keeps the minute in the middle of the view where it was.
+  const pxRef = useRef(PX)
+  useLayoutEffect(() => {
+    const el = scrollRef.current
+    const prev = pxRef.current
+    pxRef.current = PX
+    if (!el || prev === PX) return
+    const mid = el.clientHeight / 2
+    el.scrollTop = Math.max(0, ((el.scrollTop + mid - 8) / prev) * PX + 8 - mid)
+  }, [PX])
 
   const minuteAt = (clientY: number) => {
     const r = laneRef.current!.getBoundingClientRect()
@@ -288,6 +300,10 @@ export function DayCalendar({ ws, quests, entries, now, today }: Props) {
 
   const hours = []
   for (let h = fromH; h < toH; h++) hours.push(h)
+  // Finer lines once there is room: quarters from 108 px/h, else halves from 72 px/h.
+  const step = HOUR >= 108 ? 15 : HOUR >= 72 ? 30 : 60
+  const ticks: number[] = []
+  if (step < 60) for (let m = fromM; m < toH * 60; m += step) if (m % 60) ticks.push(m)
   const popId = pop?.mode === "edit" ? pop.id : null
 
   return (
@@ -297,6 +313,14 @@ export function DayCalendar({ ws, quests, entries, now, today }: Props) {
           Logged <span className="cal-day">{isToday ? "today" : `on ${shortDate(day)}`}</span>
         </span>
         <span className="r num">{total ? dur(total) : "–"}</span>
+        <span className="cal-zoom">
+          <button type="button" onClick={() => zoomCalendar(-1)} disabled={zoom <= 0} aria-label="Zoom out" title="Zoom out (−)">
+            −
+          </button>
+          <button type="button" onClick={() => zoomCalendar(1)} disabled={zoom >= CAL_ZOOMS.length - 1} aria-label="Zoom in" title="Zoom in (+)">
+            +
+          </button>
+        </span>
         <PhoneTools />
       </div>
       <div className="cal-scroll scroll" ref={scrollRef}>
@@ -304,6 +328,11 @@ export function DayCalendar({ ws, quests, entries, now, today }: Props) {
           {hours.map((h) => (
             <div key={h} className="cal-hour" style={{ top: y(h * 60) }}>
               <span className="mono">{minuteLabel(h * 60, ws.settings.clock24)}</span>
+            </div>
+          ))}
+          {ticks.map((m) => (
+            <div key={m} className="cal-tick" style={{ top: y(m) }}>
+              {HOUR >= 160 && <span className="mono">{minuteLabel(m, ws.settings.clock24)}</span>}
             </div>
           ))}
           <div

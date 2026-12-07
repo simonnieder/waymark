@@ -37,6 +37,20 @@ export interface ViewState {
   cal: CalPop | null
   /** Aim filter for the day view: null = all, "" = tasks without an aim, else a quest id. */
   aimFilter: string | null
+  /** Day calendar zoom: an index into CAL_ZOOMS. */
+  calZoom: number
+}
+
+/** Pixels per hour for each calendar zoom step. */
+export const CAL_ZOOMS = [32, 48, 72, 108, 160, 240]
+const ZOOM_KEY = "waymark-cal-zoom"
+function savedZoom(): number {
+  try {
+    const v = Number(localStorage.getItem(ZOOM_KEY))
+    return Number.isInteger(v) && v >= 0 && v < CAL_ZOOMS.length && localStorage.getItem(ZOOM_KEY) !== null ? v : 1
+  } catch {
+    return 1
+  }
 }
 
 const FILTER_KEY = "waymark-aim-filter"
@@ -63,7 +77,19 @@ export const view = createStore<ViewState>({
   flashId: null,
   cal: null,
   aimFilter: savedFilter(),
+  calZoom: savedZoom(),
 })
+
+/** Zoom the day calendar in (+1) or out (-1). */
+export function zoomCalendar(dir: number) {
+  view.set((s) => {
+    const calZoom = Math.max(0, Math.min(CAL_ZOOMS.length - 1, s.calZoom + dir))
+    try {
+      localStorage.setItem(ZOOM_KEY, String(calZoom))
+    } catch {}
+    return calZoom === s.calZoom ? s : { ...s, calZoom, cal: null }
+  })
+}
 
 export function setAimFilter(aimFilter: string | null) {
   patchView({ aimFilter, selId: null })

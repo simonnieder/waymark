@@ -10,7 +10,7 @@ import { useEntries } from "./hooks/useWs.ts"
 import { useToday } from "./hooks/useToday.ts"
 import { deleteTask, moveTask, nudge, toggleDone, toggleTimer } from "./lib/actions.ts"
 import { questMap } from "./lib/derive.ts"
-import { openMoveMenu, patchView, setAimFilter, setDay, setOverlay, toggleOverlay, useView, view } from "./state.ts"
+import { openMoveMenu, patchView, setAimFilter, setDay, setOverlay, toggleOverlay, useView, view, zoomCalendar } from "./state.ts"
 import { focusQuickAdd } from "./ui.ts"
 import { AIM, cap } from "./words.ts"
 import { AimsDrawer } from "./views/AimsDrawer.tsx"
@@ -380,6 +380,13 @@ function useKeyboard() {
           break
         case "z":
           void undo()
+          break
+        case "+":
+        case "=":
+          zoomCalendar(1)
+          break
+        case "-":
+          zoomCalendar(-1)
           break
         case "Delete":
         case "Backspace":

@@ -6,6 +6,7 @@ export const SHORTCUTS: Array<[string, string[]]> = [
   ["Search, commands, go to a date", [MOD_KEY, "K"]],
   ["Previous or next day", ["←", "→"]],
   ["Previous or next day (vim)", ["H", "L"]],
+  ["Zoom the calendar in or out", ["+", "−"]],
   ["Move between tasks", ["J", "K"]],
   ["Complete", ["Space"]],
   ["Start or stop timer", ["S"]],

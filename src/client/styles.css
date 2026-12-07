@@ -433,6 +433,12 @@ kbd { font: 400 11px/1 var(--mono); color: var(--ink-2); padding: 3px 5px; borde
 .cal-hour { position: absolute; left: 0; right: 0; height: 1px; background: color-mix(in oklab, var(--ink) 6%, transparent); }
 .cal-hour span { position: absolute; left: 12px; top: -6px; font-size: 10.5px; line-height: 1; color: var(--ink-4); background: var(--pane); padding-right: 4px; }
 .cal-hour:first-child span { top: 2px; }
+.cal-tick { position: absolute; left: 54px; right: 10px; height: 1px; background: color-mix(in oklab, var(--ink) 3%, transparent); pointer-events: none; }
+.cal-tick span { position: absolute; left: -42px; top: -5px; font-size: 9.5px; line-height: 1; color: var(--ink-4); opacity: .7; }
+.cal-zoom { display: inline-flex; gap: 2px; }
+.cal-zoom button { width: 22px; height: 22px; border: 0; border-radius: 6px; background: transparent; color: var(--ink-3); font: inherit; font-size: 14px; line-height: 1; cursor: pointer; }
+.cal-zoom button:hover:not(:disabled) { background: var(--fill-hover); color: var(--ink); }
+.cal-zoom button:disabled { opacity: .35; cursor: default; }
 .cal-lane { position: absolute; top: 0; bottom: 0; left: 54px; right: 10px; touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .cal-lane.creating { cursor: ns-resize; }
 .cal-lane.future { cursor: default; }
