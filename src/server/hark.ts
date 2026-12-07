@@ -44,7 +44,7 @@ export function timerActivity(ws: Workspace, timer: Timer, now: number) {
   const estimate = task?.durationMinutes ? task.durationMinutes * 60000 : null
   const left = estimate !== null ? estimate - elapsed : null
   const detail = [
-    aim?.title ?? "Other",
+    aim?.title ?? "other",
     `since ${clockTime(timer.start)}`,
     left === null ? null : left >= 0 ? `${formatElapsed(left)} left` : `${formatElapsed(-left)} over`,
   ]

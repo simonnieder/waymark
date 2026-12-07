@@ -30,6 +30,6 @@ test("timerActivity: task, hours and minutes, aim and time left", () => {
 test("timerActivity without aim or estimate is plain Other", () => {
   const a = timerActivity(ws(null, null), { taskId: "t1", start: 0 }, 20 * MIN)
   assert.equal(a.status, "20m")
-  assert.match(a.detail, /^Other · since \d\d:\d\d$/)
+  assert.match(a.detail, /^other · since \d\d:\d\d$/)
   assert.equal(a.accentColor, undefined)
 })
