@@ -36,9 +36,8 @@
 .aim-goal .gbar { width: 64px; height: 4px; border-radius: 4px; background: color-mix(in oklab, var(--ink) 8%, transparent); position: relative; overflow: hidden; flex: none; }
 .aim-goal .gbar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 4px; background: var(--c); }
 
-/* Rail: the gear sits under the theme toggle; on a phone it takes the theme's slot. */
+/* On a phone the gear lives in the day header (PhoneTools), not the tab bar. */
 @media (max-width: 700px) {
-  .rail button.theme-btn { display: none; }
   .sheet.settings { max-height: calc(100% - 64px); align-self: start; }
   .set-row { flex-wrap: wrap; }
 }

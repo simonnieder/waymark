@@ -6,6 +6,8 @@ import { DayReflection } from "../components/DayReflection.tsx"
 import { openDetail } from "../lib/detail.ts"
 import { useDrop } from "../components/drop.ts"
 import { Glyph } from "../components/Glyph.tsx"
+import { PhoneTools } from "../components/PhoneTools.tsx"
+import { tapForScreenInfo } from "../components/ScreenInfo.tsx"
 import { QuickAdd } from "../components/QuickAdd.tsx"
 import { TaskRow } from "../components/TaskRow.tsx"
 import { useNow } from "../hooks/useNow.ts"
@@ -133,8 +135,10 @@ export function DayColumn({ ws, quests, entries, now, today }: Props) {
     <div className={`col${swap ? " swap" : ""}`} key={d}>
       <div className="eyebrow rise" style={{ "--i": 0 } as CSSProperties}>
         {dayDistance(d, today)}
+        <PhoneTools />
       </div>
-      <h1 className="rise" style={{ "--i": 0 } as CSSProperties}>
+      {/* Five quick taps on the date open the screen info overlay (for the iPhone app, which has no URL bar). */}
+      <h1 className="rise" style={{ "--i": 0 } as CSSProperties} onClick={tapForScreenInfo}>
         {label.long(d)}
         <span className="dim">.</span>
       </h1>
@@ -142,7 +146,7 @@ export function DayColumn({ ws, quests, entries, now, today }: Props) {
         {summary}
       </p>
       {(chips[0].count > 0 || filter !== null) && (
-        <div className="afilter rise" style={{ "--i": 1.5 } as CSSProperties} role="radiogroup" aria-label={`Filter by ${AIM.one}`}>
+        <div className={`afilter rise${chips.length <= 2 && filter === null ? " few" : ""}`} style={{ "--i": 1.5 } as CSSProperties} role="radiogroup" aria-label={`Filter by ${AIM.one}`}>
           {chips.map((c, i) => (
             <button
               key={c.key ?? "all"}
@@ -251,8 +255,9 @@ function NowCard({ ws, quests, entries, next }: { ws: Workspace; quests: QuestMa
   const timer = ws.timer
   const t = timer ? ws.tasks.find((x) => x.id === timer.taskId) : undefined
   if (!timer || !t) {
+    // On a phone this collapses to one row (task and Start); the clock only shows while running.
     return (
-      <div className="now idle">
+      <div className={`now idle${next ? "" : " clear"}`}>
         <div className="nl">
           <div className="na">Nothing running</div>
           <div className="nt" style={{ color: "var(--ink-2)" }}>

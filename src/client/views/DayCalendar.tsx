@@ -6,6 +6,7 @@ import { isPendingId } from "../api.ts"
 import { updateEntry } from "../lib/actions.ts"
 import { entriesOnDay, type QuestMap } from "../lib/derive.ts"
 import { gapAround } from "../../shared/entries.ts"
+import { PhoneTools } from "../components/PhoneTools.tsx"
 import { patchView, useView } from "../state.ts"
 
 /**
@@ -255,6 +256,7 @@ export function DayCalendar({ ws, quests, entries, now, today }: Props) {
           Logged <span className="cal-day">{isToday ? "today" : `on ${shortDate(day)}`}</span>
         </span>
         <span className="r num">{total ? dur(total) : "–"}</span>
+        <PhoneTools />
       </div>
       <div className="cal-scroll scroll" ref={scrollRef}>
         <div className="cal-grid" style={{ height }}>

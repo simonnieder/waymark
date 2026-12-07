@@ -581,17 +581,22 @@ h1 .dim { color: var(--ink-3); }
 
 /* Phone: rail becomes a bottom tab bar, tasks and logged time take turns on the full screen. */
 @media (max-width: 700px) {
-  .app { --bar: calc(56px + var(--sa-b)); flex-direction: column-reverse; gap: 4px;
+  /* Four labelled tabs. Their labels clear the home indicator without sitting a full inset above it,
+     the way the system tab bar does; the rest of the bar's colour runs to the screen edge. */
+  .app { --bar-pb: max(6px, calc(var(--sa-b) - 14px)); --bar: calc(55px + var(--bar-pb)); flex-direction: column-reverse; gap: 4px;
     padding: max(4px, var(--sa-t)) max(4px, var(--sa-r)) 0 max(4px, var(--sa-l)); }
   .main { flex: 1; min-height: 0; gap: 4px; }
-  .rail { width: auto; height: var(--bar); flex-direction: row; align-items: flex-start; justify-content: space-around; gap: 0;
-    padding: 6px 4px var(--sa-b); margin: 0 calc(-1 * max(4px, var(--sa-r))) 0 calc(-1 * max(4px, var(--sa-l))); border-top: 1px solid var(--rule); }
-  .rail .logo, .rail .spacer, .rail .keys { display: none; }
+  .rail { width: auto; height: var(--bar); flex: none; flex-direction: row; align-items: flex-start; justify-content: space-around; gap: 0;
+    padding: 4px max(8px, var(--sa-r)) var(--bar-pb) max(8px, var(--sa-l)); margin: 0 calc(-1 * max(4px, var(--sa-r))) 0 calc(-1 * max(4px, var(--sa-l))); border-top: 1px solid var(--rule); }
+  .rail .logo, .rail .spacer, .rail .keys, .rail .nophone { display: none; }
   .rail .phone-only { display: grid; }
-  .rail button { width: 56px; height: 46px; border-radius: 10px; grid-template-rows: auto auto; align-content: center; gap: 3px; }
-  .rail svg { width: 18px; height: 18px; }
-  .rail .rl { display: block; font-size: 10.5px; line-height: 1; letter-spacing: 0; }
-  .rail button.on { background: transparent; box-shadow: none; }
+  .rail button { flex: 1 1 0; min-width: 0; height: 50px; border-radius: 10px; grid-template-rows: auto auto; align-content: center; justify-items: center; gap: 4px; }
+  .rail svg { width: 20px; height: 20px; }
+  .rail .rl { display: block; font-size: 11px; font-weight: 500; line-height: 1; letter-spacing: 0; }
+  .rail button.on { background: transparent; box-shadow: none; color: var(--ink); }
+  /* A tap leaves :hover stuck on iOS; tabs only show which one is on. */
+  .rail button:hover { background: transparent; }
+  .rail button:not(.on):hover { color: var(--ink-3); }
   .phone-only { display: inline; }
   .wide-only { display: none; }
   .lg-bar { width: 44px; }
@@ -609,13 +614,13 @@ h1 .dim { color: var(--ink-3); }
   .split.show-tasks .calpane, .split.show-cal .listpane { display: none; }
   .listpane .scroll { position: absolute; inset: 0; overflow-y: auto; }
   .calpane { height: auto; }
-  .col { padding: 22px 12px 32px; }
+  .col { padding: 14px 12px 28px; }
 
   .drawer { top: calc(var(--sa-t) + 56px); left: 0; right: 0; bottom: 0; width: auto; border-radius: 18px 18px 0 0;
     transform: translateY(calc(100% + 12px)); padding-bottom: var(--sa-b); }
   .drawer::before { content: ""; position: absolute; top: 7px; left: 50%; width: 36px; height: 4px; margin-left: -18px; border-radius: 4px; background: var(--ink-4); }
   .drawer .dh { padding-top: 24px; }
-  .wov { inset: calc(var(--sa-t) + 4px) calc(var(--sa-r) + 4px) calc(var(--bar) + 4px) calc(var(--sa-l) + 4px); }
+  .wov { inset: max(4px, calc(var(--sa-t) - 6px)) calc(var(--sa-r) + 4px) calc(var(--bar) + 4px) calc(var(--sa-l) + 4px); }
   .wgrid { grid-template-columns: repeat(7, minmax(150px, 82vw)); scroll-snap-type: x mandatory; }
   .wcol { scroll-snap-align: start; }
   .focus { bottom: var(--bar); padding-top: calc(var(--sa-t) + 16px); }

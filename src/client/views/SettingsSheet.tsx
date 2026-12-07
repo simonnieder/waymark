@@ -3,6 +3,7 @@ import { minuteLabel } from "../../shared/dates.ts"
 import type { Settings, Workspace } from "../../shared/domain.ts"
 import { send } from "../api.ts"
 import { HoursInput } from "../components/HoursInput.tsx"
+import { setScreenInfo, useScreenInfoOpen } from "../components/ScreenInfo.tsx"
 import { createStore, useStore } from "../lib/createStore.ts"
 import { activeQuests } from "../lib/derive.ts"
 import { AIM, cap } from "../words.ts"
@@ -32,6 +33,7 @@ export function SettingsSheet({ ws }: { ws: Workspace }) {
   const show = useSettingsOpen()
   const st = ws.settings
   const aims = activeQuests(ws)
+  const screenInfo = useScreenInfoOpen()
 
   // Esc closes, ahead of the app's own Escape handling (which would close the view underneath).
   useEffect(() => {
@@ -118,6 +120,17 @@ export function SettingsSheet({ ws }: { ws: Workspace }) {
                 </option>
               ))}
             </select>
+          </div>
+        </section>
+
+        <section className="set-sec">
+          <h3>This device</h3>
+          <div className="set-row">
+            <span className="set-l">
+              Screen info
+              <small>Viewport and safe-area numbers, for fixing layout on this phone.</small>
+            </span>
+            <Seg label="Screen info" value={screenInfo} options={[[false, "Off"], [true, "Show"]]} onChange={setScreenInfo} />
           </div>
         </section>
         <div className="set-foot">

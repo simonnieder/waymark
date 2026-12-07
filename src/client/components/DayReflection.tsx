@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react"
+import { flushSync } from "react-dom"
 import { label } from "../../shared/dates.ts"
 import type { Workspace } from "../../shared/domain.ts"
 import { send } from "../api.ts"
@@ -11,6 +12,8 @@ export function DayReflection({ ws, day, today }: { ws: Workspace; day: string; 
   const saved = ws.reflections[day] ?? ""
   const [text, setText] = useState(saved)
   const [editing, setEditing] = useState(false)
+  // Phone: an empty reflection is a one-line prompt until tapped (CSS keeps it open on wider screens).
+  const [expanded, setExpanded] = useState(false)
   const ref = useRef<HTMLTextAreaElement>(null)
   const last = useRef(saved)
   const timer = useRef(0)
@@ -65,8 +68,22 @@ export function DayReflection({ ws, day, today }: { ws: Workspace; day: string; 
     )
   }
 
+  const collapsed = !text && !editing && !expanded
   return (
-    <section className="refl" aria-label="Reflection">
+    <section className={`refl${collapsed ? " collapsed" : ""}`} aria-label="Reflection">
+      {collapsed && (
+        <button
+          type="button"
+          className="refl-open"
+          onClick={() => {
+            // Synchronously, so iOS still counts the focus as part of the tap and raises the keyboard.
+            flushSync(() => setExpanded(true))
+            ref.current?.focus()
+          }}
+        >
+          {prompt}
+        </button>
+      )}
       <textarea
         ref={ref}
         className="refl-input"
@@ -81,9 +98,10 @@ export function DayReflection({ ws, day, today }: { ws: Workspace; day: string; 
           window.clearTimeout(timer.current)
           timer.current = window.setTimeout(flush, 900)
         }}
-        onBlur={() => {
+        onBlur={(e) => {
           flush()
           setEditing(false)
+          if (!e.currentTarget.value.trim()) setExpanded(false)
         }}
         onKeyDown={(e) => {
           if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {

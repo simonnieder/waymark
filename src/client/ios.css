@@ -1,16 +1,21 @@
 /* Phone and iPhone home-screen app. Loaded after every other sheet; ios.ts sets the classes and variables. */
 
-/* Safe-area insets, read once here; `?safe=59,34` overrides them for testing (ios.ts). */
-.app { --sa-t: var(--dbg-sat, env(safe-area-inset-top, 0px)); --sa-b: var(--dbg-sab, env(safe-area-inset-bottom, 0px)); }
+/* Safe-area insets, read once here; `?safe=59,34` overrides them for testing (ios.ts). The bottom inset has
+   a floor (--ios-sab-min) for when iOS reports zero although the shell runs down to the home indicator. */
+.app {
+  --sa-t: var(--dbg-sat, env(safe-area-inset-top, 0px));
+  --sa-b: var(--dbg-sab, max(env(safe-area-inset-bottom, 0px), var(--ios-sab-min, 0px)));
+}
 
 /* Touch: no grey flash on tap, no double-tap zoom delay (pinch zoom still works). */
 html { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
 
-/* iPhone home-screen app (html.ios-pwa): standalone iOS makes the initial containing block shorter than
-   the screen, so `position: fixed; inset: 0` stopped ~70pt above the bottom edge. Size the shell from the
-   screen instead and make it the containing block for every fixed overlay inside it (drawers, sheets,
-   toasts, popovers), so `bottom: 0` there means the real bottom too. */
-html.ios-pwa, html.ios-pwa body { height: 100%; overflow: hidden; }
+/* iPhone home-screen app (html.ios-pwa): the layout viewport can be shorter than the screen, so a
+   `position: fixed; inset: 0` shell stopped above the bottom edge. ios.ts measures the real height
+   (--app-h) and the shell becomes the containing block for every fixed overlay inside it (drawers,
+   sheets, toasts, popovers), so `bottom: 0` there means the real bottom too. html and body are painted
+   in the shell's colour and at least as tall, so if any measurement is off there's no visible band. */
+html.ios-pwa, html.ios-pwa body { height: 100%; min-height: var(--app-h, 100%); overflow: hidden; background: var(--paper); }
 html.ios-pwa .app { bottom: auto; height: var(--app-h, 100%); contain: layout; }
 /* Keyboard up: follow the visible area instead of letting iOS pan the whole app off the top. */
 html.ios-pwa.kb .app { height: var(--vv-h); transform: translateY(var(--vv-top)); --bar: 0px; }
@@ -18,20 +23,66 @@ html.ios-pwa.kb .rail { display: none; }
 /* Quick-add suggestions open upwards while the keyboard covers the space below. */
 html.ios-pwa.kb .qsug { top: auto; bottom: calc(100% + 4px); }
 
+/* Phone tools (search, aims, settings) in the day and calendar headers; desktop has them in the rail. */
+.ptools { display: none; }
+/* The empty-reflection prompt button is phone only; wider screens show the field straight away. */
+.refl-open { display: none; }
+
+/* Screen info overlay (Settings → Screen info, or five taps on the date). Clear of the notch and home
+   indicator, above everything, and its text can be selected and copied. */
+.sinfo { position: fixed; z-index: 1000; left: calc(var(--sa-l, 0px) + 8px); right: calc(var(--sa-r, 0px) + 8px);
+  top: calc(var(--sa-t, 0px) + 8px); max-height: calc(100% - var(--sa-t, 0px) - var(--sa-b, 0px) - 16px); max-width: 560px; margin: 0 auto;
+  display: flex; flex-direction: column; border-radius: 12px; background: color-mix(in oklab, var(--raised) 94%, transparent);
+  box-shadow: var(--edge); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); color: var(--ink); }
+.sinfo-head { display: flex; align-items: center; gap: 6px; padding: 8px 8px 8px 14px; border-bottom: 1px solid var(--rule); font-size: 13px; font-weight: 500; }
+.sinfo-head span { flex: 1; }
+.sinfo-body { overflow-y: auto; padding: 8px 14px 12px; font-size: 11px; line-height: 1.5; -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; overscroll-behavior: contain; }
+.sinfo-row { overflow-wrap: anywhere; }
+.sinfo-row .k { color: var(--ink-3); }
+
 @media (max-width: 700px) {
   html, body { overflow: hidden; }
 
-  /* Top inset once, plus a little air under the status bar. The tab bar carries the bottom inset. */
-  .app { padding-top: calc(var(--sa-t) + 4px); }
+  /* Top: the status bar's inset already has air under the Dynamic Island, so the ribbon tucks a little
+     into it rather than adding more. The tab bar carries the bottom inset. */
+  .app { padding-top: max(4px, calc(var(--sa-t) - 6px)); }
 
   /* Ribbon: legible weekday letters, room for letter, date, hours and bar without clipping. */
-  .ribbon { height: 72px; }
-  .dcol { padding: 7px 3px 6px; margin: 3px 0; }
+  .ribbon { height: 68px; }
+  .dcol { padding: 6px 3px 5px; margin: 3px 0; }
   .dcol .dn { font-size: 11px; line-height: 1.2; color: var(--ink-2); }
   .dcol.sel .dn, .dcol.today .dn { color: var(--ink); }
   .dcol .dl { gap: 2px; } /* room for today's underline above the count */
   .dcol .dnum { line-height: 1.15; }
   .wknav { width: 24px; }
+
+  /* Today, decluttered: the list is the point. */
+  .eyebrow { display: flex; align-items: center; min-height: 36px; margin: -6px 0 0; }
+  .ptools { display: inline-flex; margin-left: auto; margin-right: -6px; }
+  .cal-head .ptools { margin-left: 4px; margin-right: -10px; }
+  .cal-head { padding-top: 6px; padding-bottom: 6px; }
+  .ptools button { all: unset; box-sizing: border-box; width: 40px; height: 40px; display: grid; place-items: center; border-radius: 10px; color: var(--ink-3); cursor: pointer; }
+  .ptools button:active { color: var(--ink); background: color-mix(in oklab, var(--ink) 7%, transparent); }
+  .ptools svg { width: 19px; height: 19px; }
+  h1 { font-size: 26px; }
+  .summary { margin-top: 4px; font-size: 14px; }
+  /* Only one aim today: the filter has nothing to choose between. */
+  .afilter.few { display: none; }
+  .afilter { margin-top: 14px; }
+  /* Idle timer: one quiet row, the task and Start. The big clock is for when it runs. */
+  .now { margin-top: 16px; }
+  .now.idle { flex-wrap: nowrap; gap: 10px; padding: 6px 6px 6px 14px; border-radius: 10px; }
+  .now.idle .nl { flex: 1; flex-basis: auto; }
+  .now.idle .na, .now.idle .nclock, .now.idle kbd { display: none; }
+  .now.idle .nt { margin-top: 0; font-size: 14.5px; }
+  .now.idle.clear { padding: 10px 14px; }
+  .now.idle .nb .chip { height: 34px; padding: 0 16px; }
+  .lbl { margin-top: 20px; margin-bottom: 6px; }
+  /* Rows: swipe for delete, the detail sheet for moving; play stays. */
+  .row .mv { display: none; }
+  .refl { margin-top: 16px; }
+  .refl-open { all: unset; display: block; box-sizing: border-box; width: 100%; padding: 10px 11px; font-size: 13.5px; color: var(--ink-3); cursor: pointer; }
+  .refl.collapsed .refl-input { display: none; }
 
   /* Chrome you tap or drag, not text you copy. */
   .rail, .ribbon, .cal-head, .cb, .row, .chip, .fchip, .wcol, .drawer .dh {

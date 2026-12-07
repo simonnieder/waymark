@@ -3,6 +3,7 @@ import { addDays, toDay } from "../shared/dates.ts"
 import { data, ensureRange, send, undo, useConn, useLoadError, useWorkspace } from "./api.ts"
 import { MoveMenu, moveDays } from "./components/MoveMenu.tsx"
 import { Toasts } from "./components/Toasts.tsx"
+import { ScreenInfo } from "./components/ScreenInfo.tsx"
 import { DeleteMenu } from "./components/DeleteMenu.tsx"
 import { useEntries } from "./hooks/useWs.ts"
 import { useToday } from "./hooks/useToday.ts"
@@ -157,6 +158,7 @@ function Shell() {
       <EntryPopover ws={ws} />
       <CommandBar ws={ws} today={today} />
       <Toasts />
+      <ScreenInfo />
     </div>
   )
 }
@@ -174,7 +176,8 @@ function Rail({ overlay, pane, setPane, phone }: { overlay: string | null; pane:
   const ws = useWorkspace()!
   const settingsOpen = useSettingsOpen()
   const searchOpen = useCommandBarOpen()
-  // The short word under each icon only shows in the phone tab bar.
+  // The short word under each icon only shows in the phone tab bar, which keeps four tabs (Today, Logged,
+  // Week, Review); search, aims and settings move to the day header there (PhoneTools), focus to ⌘K.
   const btn = (on: boolean, tip: string, label: string, onClick: () => void, icon: ReactNode, cls = "", short = label) => (
     <button className={`${on ? "on" : ""} ${cls}`.trim() || undefined} data-tip={tip} aria-label={label} onClick={onClick}>
       {icon}
@@ -198,28 +201,28 @@ function Rail({ overlay, pane, setPane, phone }: { overlay: string | null; pane:
           </g>
         </svg>
       </div>
-      {btn(searchOpen, `Search  ${MOD_KEY} K`, "Search", openCommandBar, svg(<><circle cx="8" cy="8" r="4.75" /><path d="m11.5 11.5 4 4" /></>), "search-btn")}
+      {btn(searchOpen, `Search  ${MOD_KEY} K`, "Search", openCommandBar, svg(<><circle cx="8" cy="8" r="4.75" /><path d="m11.5 11.5 4 4" /></>), "search-btn nophone")}
       {btn(overlay === null && pane === "tasks", "Day", "Day", () => {
         const fromCal = phone && overlay === null && pane === "cal"
         setOverlay(null)
         setPane("tasks")
         if (!fromCal) setDay(toDay())
-      }, svg(<><circle cx="9" cy="9" r="6.5" /><circle cx="9" cy="9" r="2" fill="currentColor" stroke="none" /></>))}
+      }, svg(<><circle cx="9" cy="9" r="6.5" /><circle cx="9" cy="9" r="2" fill="currentColor" stroke="none" /></>), "", "Today")}
       {btn(overlay === null && pane === "cal", "Logged time", "Logged time", () => {
         setOverlay(null)
         setPane("cal")
       }, svg(<><rect x="3" y="2.5" width="12" height="13" rx="2.5" /><path d="M6 6.5h6M6 9.5h4" /></>), "phone-only", "Logged")}
       {btn(overlay === "week", "Week overview  W", "Week overview", () => toggleOverlay("week"), svg(<><rect x="2.5" y="3" width="13" height="12" rx="2.5" /><path d="M6.8 3v12M11.2 3v12" /></>), "", "Week")}
-      {btn(overlay === "focus", "Focus  F", "Focus", () => toggleOverlay("focus"), svg(<><path d="M3 6.5V3.5h3M12 3.5h3v3M15 11.5v3h-3M6 14.5H3v-3" /><circle cx="9" cy="9" r="2.2" /></>))}
-      {btn(overlay === "aims", `${cap(AIM.many)}  A`, cap(AIM.many), () => toggleOverlay("aims"), svg(<path d="M4 15.5V2.5M4 3h9l-2 3.25L13 9.5H4" />))}
+      {btn(overlay === "focus", "Focus  F", "Focus", () => toggleOverlay("focus"), svg(<><path d="M3 6.5V3.5h3M12 3.5h3v3M15 11.5v3h-3M6 14.5H3v-3" /><circle cx="9" cy="9" r="2.2" /></>), "nophone")}
+      {btn(overlay === "aims", `${cap(AIM.many)}  A`, cap(AIM.many), () => toggleOverlay("aims"), svg(<path d="M4 15.5V2.5M4 3h9l-2 3.25L13 9.5H4" />), "nophone")}
       {btn(overlay === "review", "Weekly review  R", "Weekly review", () => (overlay === "review" ? setOverlay(null) : openReview()), svg(<path d="M3 15.5h12M4.5 15.5V10M7.5 15.5V6M10.5 15.5v-3.5M13.5 15.5V3.5" />), "", "Review")}
       <div className="spacer" />
       <span
         className={`conn ${conn}`}
         title={conn === "open" ? "Live: changes from agents show up here" : conn === "connecting" ? "Connecting…" : "Offline, reconnecting…"}
       />
-      {btn(false, "Theme  T", "Toggle theme", () => toggleTheme(ws.settings.theme), svg(<><circle cx="9" cy="9" r="6.25" /><path d="M9 2.75v12.5A6.25 6.25 0 0 0 9 2.75Z" fill="currentColor" stroke="none" /></>), "theme-btn", "Theme")}
-      {btn(settingsOpen, "Settings  ,", "Settings", () => toggleSettings(), svg(<><circle cx="9" cy="9" r="2.3" /><path d="M9 2.5v2M9 13.5v2M15.5 9h-2M4.5 9h-2M13.6 4.4l-1.4 1.4M5.8 12.2l-1.4 1.4M13.6 13.6l-1.4-1.4M5.8 5.8 4.4 4.4" /></>))}
+      {btn(false, "Theme  T", "Toggle theme", () => toggleTheme(ws.settings.theme), svg(<><circle cx="9" cy="9" r="6.25" /><path d="M9 2.75v12.5A6.25 6.25 0 0 0 9 2.75Z" fill="currentColor" stroke="none" /></>), "theme-btn nophone", "Theme")}
+      {btn(settingsOpen, "Settings  ,", "Settings", () => toggleSettings(), svg(<><circle cx="9" cy="9" r="2.3" /><path d="M9 2.5v2M9 13.5v2M15.5 9h-2M4.5 9h-2M13.6 4.4l-1.4 1.4M5.8 12.2l-1.4 1.4M13.6 13.6l-1.4-1.4M5.8 5.8 4.4 4.4" /></>), "nophone")}
       {btn(false, "Shortcuts  ?", "Shortcuts", () => patchView({ keys: !view.get().keys }), svg(<><circle cx="9" cy="9" r="6.5" /><path d="M7.1 7.2a2 2 0 1 1 2.6 1.9c-.5.2-.7.6-.7 1.1v.3" /><circle cx="9" cy="12.6" r=".6" fill="currentColor" stroke="none" /></>), "keys")}
     </nav>
   )
