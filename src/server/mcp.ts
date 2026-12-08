@@ -8,6 +8,7 @@ import { quickAddCommand } from "../shared/quickAdd.ts"
 import { describe as describeRule } from "../shared/recurrence.ts"
 import type { DecodeError, PlannerError } from "./errors.ts"
 import { Planner } from "./planner.ts"
+import { addFeedback, readFeedback } from "./feedback.ts"
 import type { HoursSummary, WeekReview } from "./queries.ts"
 
 /**
@@ -797,6 +798,38 @@ export function createMcpServer(context: Context.Context<Planner>): McpServer {
   tool("undo", "Revert the most recent change (from the UI or an agent).", {}, () =>
     commandThen({ _tag: "Undo" }, (_, __) => "Undid the last change"),
     { destructiveHint: true },
+  )
+
+  // ---- Feedback --------------------------------------------------------------
+
+  tool(
+    "send_feedback",
+    "Leave feedback about Waymark itself for its developer: a bug, a missing tool, something confusing, or an idea. Use it whenever a tool fails, can't do what the user asked, or a workaround was needed. Be concrete: what you tried, what happened, what would have helped.",
+    {
+      message: z.string().trim().min(1).max(4000),
+      kind: z.enum(["bug", "missing", "confusing", "idea"]).optional().describe("Default: idea"),
+      tool: z.string().optional().describe("The tool this is about, if any"),
+    },
+    ({ message, kind, tool: about }) =>
+      Effect.map(addFeedback({ message, kind: kind ?? "idea", ...(about ? { tool: about } : {}) }), (f) => ({
+        text: `Thanks, noted (${f.kind}${f.tool ? `, ${f.tool}` : ""}).`,
+        data: { id: f.id },
+      })),
+    { destructiveHint: false },
+  )
+
+  tool(
+    "list_feedback",
+    "Read the feedback left so far, newest first.",
+    { limit: z.number().int().positive().max(200).optional().describe("Default 20") },
+    ({ limit }) =>
+      Effect.map(readFeedback(limit ?? 20), (items) => ({
+        text: items.length
+          ? items.map((f) => `${new Date(f.at).toISOString().slice(0, 16).replace("T", " ")} [${f.kind}${f.tool ? ` ${f.tool}` : ""}] ${f.message}`).join("\n")
+          : "No feedback yet.",
+        data: { feedback: items },
+      })),
+    { readOnlyHint: true },
   )
 
   return server
