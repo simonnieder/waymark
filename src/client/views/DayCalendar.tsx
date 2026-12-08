@@ -278,8 +278,20 @@ export function DayCalendar({ ws, quests, entries, now, today }: Props) {
       if (!d || d.kind === "new") return
       if (d.kind === "move" && !d.moved) return d.lift ? undefined : edit()
       if (d.s === d.s0 && d.e === d.e0) return
-      const start = base + Math.round(d.s * 60000)
-      const end = Math.min(Date.now(), base + Math.round(d.e * 60000))
+      let start = base + Math.round(d.s * 60000)
+      let end = Math.min(Date.now(), base + Math.round(d.e * 60000))
+      // Minutes are floats: a block snapped against a neighbour can land a millisecond inside it.
+      // Pull the edges back onto the neighbour's exact edge (a move keeps its length).
+      for (const o of entries) {
+        if (o.id === d.id || o.start >= end || o.end <= start) continue
+        if (o.end - start <= 1000) {
+          if (d.kind === "move") end += o.end - start
+          start = o.end
+        } else if (end - o.start <= 1000) {
+          if (d.kind === "move") start -= end - o.start
+          end = o.start
+        }
+      }
       const span = `${minuteLabel(Math.round(d.s))}–${minuteLabel(Math.round(d.e) % 1440)}`
       void updateEntry(
         d.id,

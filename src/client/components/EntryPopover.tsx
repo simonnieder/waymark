@@ -81,8 +81,10 @@ function Form({ ws }: { ws: Workspace }) {
   const sMin = parseHm(startStr)
   const eMinRaw = parseHm(endStr)
   const eMin = eMinRaw === 0 && sMin !== null && sMin > 0 ? 1440 : eMinRaw
-  const start = sMin === null ? NaN : base + sMin * 60000
-  const end = eMin === null ? NaN : base + eMin * 60000
+  // The fields only show minutes: an untouched field keeps the block's exact time, so seconds
+  // don't vanish and nudge it into a neighbour that ends or starts mid-minute.
+  const start = startStr === hm(start0) ? start0 : sMin === null ? NaN : base + sMin * 60000
+  const end = endStr === hm(end0) ? end0 : eMin === null ? NaN : base + eMin * 60000
   const clash = Number.isFinite(start) && Number.isFinite(end) ? findOverlap(ws.entries, start, end, entry?.id) : undefined
   const rangeErr =
     sMin === null || eMin === null ? "Times look like 09:30" : (checkEntryRange(start, end) ?? (clash ? overlapMessage(clash) : null))
