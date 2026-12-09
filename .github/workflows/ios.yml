@@ -1,0 +1,121 @@
+name: Waymark iOS
+
+on:
+  pull_request:
+    paths:
+      - ios-app/**
+      - src/shared/**
+      - pnpm-lock.yaml
+      - pnpm-workspace.yaml
+      - package.json
+      - .github/workflows/ios.yml
+  push:
+    branches: [main]
+    paths:
+      - ios-app/**
+      - src/shared/**
+      - pnpm-lock.yaml
+      - pnpm-workspace.yaml
+      - package.json
+      - .github/workflows/ios.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: waymark-ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  archive:
+    runs-on: xcode-27
+    timeout-minutes: 45
+    env:
+      CI: "1"
+      WAYMARK_IOS_BUILD_NUMBER: ${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - uses: pnpm/action-setup@v4
+      - run: pnpm install --frozen-lockfile
+      - run: |
+          pnpm check
+          pnpm test
+          pnpm --dir ios-app check
+          pnpm --dir ios-app lint
+          pnpm --dir ios-app test
+      - name: Generate the Xcode project
+        working-directory: ios-app
+        run: |
+          xcodebuild -version
+          pnpm exec expo prebuild -p ios --no-install
+          cd ios
+          pod install
+      - name: Archive without signing
+        working-directory: ios-app
+        run: |
+          set -o pipefail
+          xcodebuild archive \
+            -workspace ios/Waymark.xcworkspace \
+            -scheme Waymark \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/Waymark.xcarchive" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
+            CURRENT_PROJECT_VERSION="$WAYMARK_IOS_BUILD_NUMBER" \
+            | tee "$RUNNER_TEMP/xcodebuild.log"
+      - name: Package the IPA
+        working-directory: ios-app
+        run: |
+          app="$RUNNER_TEMP/Waymark.xcarchive/Products/Applications/Waymark.app"
+          test -f "$app/main.jsbundle"
+          test -d "$app/PlugIns/WaymarkTimer.appex"
+          test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleVersion' "$app/Info.plist")" = "$WAYMARK_IOS_BUILD_NUMBER"
+          test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleVersion' "$app/PlugIns/WaymarkTimer.appex/Info.plist")" = "$WAYMARK_IOS_BUILD_NUMBER"
+          mkdir -p "$RUNNER_TEMP/package/Payload" "$RUNNER_TEMP/waymark"
+          ditto "$app" "$RUNNER_TEMP/package/Payload/Waymark.app"
+          cd "$RUNNER_TEMP/package"
+          ditto -c -k --keepParent Payload "$RUNNER_TEMP/waymark/Waymark-$WAYMARK_IOS_BUILD_NUMBER.ipa"
+      - uses: actions/upload-artifact@v6
+        with:
+          name: waymark-ios-unsigned
+          path: ${{ runner.temp }}/waymark/*.ipa
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v6
+        if: failure()
+        with:
+          name: xcodebuild-log
+          path: ${{ runner.temp }}/xcodebuild.log
+
+  release:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: archive
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      WAYMARK_IOS_BUILD_NUMBER: ${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - uses: actions/download-artifact@v7
+        with:
+          name: waymark-ios-unsigned
+          path: release
+      - name: Publish IPA and SideStore source
+        run: |
+          node ios-app/scripts/sidestore-source.mjs "release/Waymark-$WAYMARK_IOS_BUILD_NUMBER.ipa" > release/source.json
+          if ! gh release view ios-latest >/dev/null 2>&1; then
+            gh release create ios-latest --target "$GITHUB_SHA" --title "Waymark for iOS" \
+              --notes "Unsigned iOS builds for SideStore. Import source.json to receive updates."
+          fi
+          gh release upload ios-latest "release/Waymark-$WAYMARK_IOS_BUILD_NUMBER.ipa" --clobber
+          gh release upload ios-latest release/source.json --clobber
