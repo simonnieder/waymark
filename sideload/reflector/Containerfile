@@ -1,0 +1,10 @@
+FROM docker.io/library/rust:alpine@sha256:18f976945a72e7862f00f6aa3b3c96e4abb0db4316dbb098498b0eb1b936c915 AS build
+RUN apk add --no-cache git musl-dev
+RUN git clone https://github.com/shiqi917/sidestore-vpn-tailscale.git /src
+WORKDIR /src
+RUN git checkout 94cf7c15d37cec8ee3709464894c2225c58e17b0 && cargo build --locked --release
+
+FROM docker.io/tailscale/tailscale:stable@sha256:72c1e19e0aedca96b8533bbb0b4368564410ff20b17e53b804eb6c1f04a31be4
+COPY --from=build /src/target/release/sidestore-vpn /sidestore-vpn
+COPY entrypoint.sh /entrypoint.sh
+ENTRYPOINT ["/bin/sh", "/entrypoint.sh"]
