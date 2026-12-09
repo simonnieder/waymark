@@ -1,3 +1,12 @@
+const { withEntitlementsPlist } = require("expo/config-plugins")
+
+function withoutPushEntitlement(config) {
+  return withEntitlementsPlist(config, (result) => {
+    delete result.modResults["aps-environment"]
+    return result
+  })
+}
+
 module.exports = {
   name: "Waymark",
   slug: "waymark",
@@ -15,5 +24,5 @@ module.exports = {
     },
   },
   experiments: { inlineModules: { watchedDirectories: ["src"] } },
-  plugins: ["expo-router", "expo-background-task", "@bacons/apple-targets"],
+  plugins: ["expo-router", "expo-background-task", "@bacons/apple-targets", withoutPushEntitlement],
 }

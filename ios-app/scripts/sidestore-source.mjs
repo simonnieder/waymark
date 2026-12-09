@@ -20,6 +20,10 @@ console.log(JSON.stringify({
     developerName: "Simon Nieder",
     localizedDescription: description,
     iconURL,
+    appPermissions: {
+      entitlements: [],
+      privacy: { NSLocalNetworkUsageDescription: "Connect to your Waymark server on your local network." },
+    },
     versions: [{
       version,
       buildVersion,
