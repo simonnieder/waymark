@@ -1,4 +1,5 @@
 import * as Notifications from "expo-notifications"
+import { IosAuthorizationStatus } from "expo-notifications"
 import AsyncStorage from "@react-native-async-storage/async-storage"
 import { router } from "expo-router"
 import { useEffect, useState } from "react"
@@ -32,7 +33,7 @@ export default function Settings() {
     try {
       if (enabled) {
         const permission = await Notifications.requestPermissionsAsync()
-        if (!permission.granted && permission.ios?.status !== Notifications.IosAuthorizationStatus.PROVISIONAL) {
+        if (!permission.granted && permission.ios?.status !== IosAuthorizationStatus.PROVISIONAL) {
           Alert.alert("Notifications are off", "Allow notifications for Waymark in iOS Settings.")
           return
         }

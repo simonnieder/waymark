@@ -2,6 +2,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage"
 import { requireOptionalNativeModule } from "expo"
 import * as BackgroundTask from "expo-background-task"
 import * as Notifications from "expo-notifications"
+import { IosAuthorizationStatus } from "expo-notifications"
 import * as TaskManager from "expo-task-manager"
 import { addDays, toDay } from "../../src/shared/dates.ts"
 import type { Workspace } from "../../src/shared/domain.ts"
@@ -51,7 +52,7 @@ export function syncTimerEffects(url: string, ws: Workspace | null, syncActivity
     if (syncActivity) await activity?.sync(timerKey, timer?.start ?? 0, task?.title ?? "", aim?.icon ?? "", aim?.color ?? "")
     const prefs = await notificationPreferences()
     const permission = await Notifications.getPermissionsAsync()
-    const allow = permission.granted || permission.ios?.status === Notifications.IosAuthorizationStatus.PROVISIONAL
+    const allow = permission.granted || permission.ios?.status === IosAuthorizationStatus.PROVISIONAL
     const estimateAt = timer && task?.durationMinutes ? timer.start + task.durationMinutes * 60_000 : null
     await replaceAlert(ESTIMATE_RECORD, allow && prefs.estimate && timerKey && estimateAt && task ? {
       key: JSON.stringify([timerKey, estimateAt]),

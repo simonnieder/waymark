@@ -5,6 +5,7 @@ import { ScrollView, Text, TextInput, View } from "react-native"
 import type { Entry, Workspace } from "../../src/shared/domain.ts"
 import { findOverlap, overlapMessage } from "../../src/shared/entries.ts"
 import { usePlanner } from "../src/planner"
+import { useClock } from "../src/time"
 import { colors, SelectMenu, SheetHeader, styles } from "../src/ui"
 
 function EntryForm({ entry, ws }: { entry: Entry; ws: Workspace }) {
@@ -18,7 +19,8 @@ function EntryForm({ entry, ws }: { entry: Entry; ws: Workspace }) {
   const title = ws.tasks.find((t) => t.id === taskId)?.title
   const timesChanged = start.getTime() !== original.start || end.getTime() !== original.end
   const overlap = timesChanged ? findOverlap(ws.entries, start.getTime(), end.getTime(), entry.id) : null
-  const error = end <= start ? "End must be after start." : end.getTime() > Date.now() ? "End must be in the past." : overlap ? overlapMessage(overlap) : null
+  const now = useClock(1000)
+  const error = end <= start ? "End must be after start." : end.getTime() > now ? "End must be in the past." : overlap ? overlapMessage(overlap) : null
   const matches = ws.tasks.filter((t) => t.title.toLowerCase().includes(query.trim().toLowerCase()))
     .sort((a, b) => (b.day ?? "").localeCompare(a.day ?? "") || a.order - b.order)
   const choices = [
