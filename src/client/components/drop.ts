@@ -3,7 +3,7 @@ import { toDay } from "../../shared/dates.ts"
 import type { Task } from "../../shared/domain.ts"
 import { data } from "../api.ts"
 import { moveTask } from "../lib/actions.ts"
-import { isNoopMove } from "../lib/order.ts"
+import { isNoopMove } from "../../shared/order.ts"
 import { drag } from "../state.ts"
 
 /**

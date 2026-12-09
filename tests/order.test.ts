@@ -4,7 +4,7 @@ import { Effect } from "effect"
 import type { Task } from "../src/shared/domain.ts"
 import { cloneDraft, placeOrder } from "../src/server/reducer.ts"
 import { emptyWorkspace } from "../src/server/seed.ts"
-import { isNoopMove, landedAdds, placeInList, sortedDay } from "../src/client/lib/order.ts"
+import { isNoopMove, landedAdds, placeInList, sortedDay } from "../src/shared/order.ts"
 import { beyondSlop } from "../src/client/lib/hold.ts"
 
 const DAY = "2026-12-07"
