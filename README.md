@@ -131,8 +131,8 @@ claude mcp add --transport http waymark http://127.0.0.1:5180/mcp
 For clients that only support stdio, use the bridge. It forwards to the running server so there is still a single writer, and exits with a clear error if the server isn't up:
 
 ```sh
-claude mcp add waymark -- pnpm --silent --dir /home/simon/personal-tools/apps/waymark mcp
-# or: node --import tsx /home/simon/personal-tools/apps/waymark/src/server/mcp-stdio.ts
+claude mcp add waymark -- pnpm --silent --dir ~/waymark mcp
+# or: node --import tsx ~/waymark/src/server/mcp-stdio.ts
 ```
 
 ### systemd
@@ -141,7 +141,7 @@ claude mcp add waymark -- pnpm --silent --dir /home/simon/personal-tools/apps/wa
 
 ```sh
 pnpm --dir apps/waymark build
-ln -sf ~/personal-tools/apps/waymark/waymark.service ~/.config/systemd/user/waymark.service
+ln -sf ~/waymark/waymark.service ~/.config/systemd/user/waymark.service
 systemctl --user daemon-reload
 systemctl --user enable --now waymark
 journalctl --user -u waymark -f

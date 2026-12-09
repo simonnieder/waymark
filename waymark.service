@@ -4,7 +4,7 @@ After=network-online.target
 
 [Service]
 Type=simple
-WorkingDirectory=/home/simon/personal-tools/apps/waymark
+WorkingDirectory=%h/waymark
 ExecStart=/home/simon/.nix-profile/bin/node --import tsx src/server/main.ts
 Environment=NODE_ENV=production
 Environment=WAYMARK_HOST=127.0.0.1

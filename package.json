@@ -1,5 +1,5 @@
 {
-  "name": "@personal/waymark",
+  "name": "waymark",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -32,5 +32,10 @@
     "concurrently": "^9.2.1",
     "typescript": "^5.9.3",
     "vite": "^7.3.6"
+  },
+  "packageManager": "pnpm@11.11.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/simonnieder/waymark"
   }
 }
