@@ -1,0 +1,8 @@
+[Unit]
+Description=Sign and refresh Waymark on the paired iPhone
+
+[Service]
+Type=oneshot
+UMask=0077
+ExecStart=%h/.local/share/waymark-sideload/bin/waymark-refresh --scheduled
+TimeoutStartSec=15min

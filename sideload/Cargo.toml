@@ -1,0 +1,12 @@
+[package]
+name = "waymark-sideload"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+idevice = { version = "=0.1.68", default-features = false, features = ["ring", "tcp", "afc", "installation_proxy", "tunnel_tcp_stack"] }
+isideload = { version = "=0.6.0", default-features = false, features = ["install", "tokio-mt", "fs-storage"] }
+rootcause = "0.13"
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+tokio = { version = "1", features = ["macros", "time"] }

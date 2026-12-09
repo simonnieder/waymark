@@ -1,0 +1,13 @@
+[Unit]
+Description=Tailscale packet reflector for SideStore Remote Endpoint
+
+[Service]
+Type=exec
+UMask=0077
+ExecStart=%h/.local/share/waymark-sideload/bin/waymark-reflector
+Restart=on-failure
+RestartSec=30s
+Delegate=yes
+
+[Install]
+WantedBy=default.target

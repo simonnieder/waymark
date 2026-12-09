@@ -1,0 +1,13 @@
+[Unit]
+Description=Local Anisette v3 server for Waymark
+
+[Service]
+Type=exec
+UMask=0077
+ExecStart=%h/.local/share/waymark-sideload/bin/waymark-anisette
+Delegate=yes
+Restart=on-failure
+RestartSec=30s
+
+[Install]
+WantedBy=default.target
