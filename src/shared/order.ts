@@ -1,5 +1,5 @@
-import type { Command } from "../../shared/commands.ts"
-import type { Task } from "../../shared/domain.ts"
+import type { Command } from "./commands.ts"
+import type { Task } from "./domain.ts"
 
 /**
  * Task order on the client, kept in step with the server's `placeOrder` (src/server/reducer.ts)
