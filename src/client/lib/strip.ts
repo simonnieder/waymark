@@ -9,8 +9,8 @@ import { label } from "../../shared/dates.ts"
 export const STRIP_BACK = 3 * 365
 export const STRIP_AHEAD = 3 * 365
 /** Gap between columns, px (matches the old grid gap). */
-export const STRIP_GAP = 6
-const MIN_COL = 180
+export const STRIP_GAP = 14
+const MIN_COL = 300
 /** Below this width the strip shows one column with the next one peeking in. */
 const PHONE = 600
 

@@ -3,11 +3,11 @@ import { test } from "node:test"
 import { widenRange } from "../src/client/lib/range.ts"
 import { monthSpanLabel, mountWindow, scrollFor, stripLayout, visibleSpan } from "../src/client/lib/strip.ts"
 
-test("strip layout: seven columns fill a wide strip, fewer on narrow ones, one and a peek on a phone", () => {
+test("strip layout: wide day cards, fewer on narrow strips, one and a peek on a phone", () => {
   const wide = stripLayout(1408)
-  assert.equal(wide.colW, 196)
-  assert.equal(wide.stride, 202)
-  assert.equal(Math.round(stripLayout(800).colW), Math.round((800 - 6 * 3) / 4))
+  assert.equal(wide.colW, (1408 - 14 * 3) / 4)
+  assert.equal(wide.stride, wide.colW + 14)
+  assert.equal(stripLayout(800).colW, (800 - 14) / 2)
   const phone = stripLayout(390)
   assert.equal(phone.colW, 320)
   assert.equal(phone.lead, 0)

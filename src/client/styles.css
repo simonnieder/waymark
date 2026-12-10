@@ -353,8 +353,8 @@ kbd { font: 400 11px/1 var(--mono); color: var(--ink-2); padding: 3px 5px; borde
 .cmp .add .plus { width: 13px; }
 
 /* week overview */
-.wov { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; padding: 16px 0 0; position: relative; z-index: 1; }
-.wov .wh { display: flex; align-items: baseline; gap: 14px; padding: 4px 6px 14px; flex-wrap: wrap; }
+.wov { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; padding: 22px 24px 18px; position: relative; z-index: 1; }
+.wov .wh { display: flex; align-items: baseline; gap: 14px; padding: 0 0 20px; flex-wrap: wrap; }
 .wov h2 { margin: 0; font-weight: 500; font-size: 24px; letter-spacing: -0.02em; }
 .wov h2 .dim, .aimsv h2 .dim, .sheet h2 .dim { color: var(--ink-3); }
 .wov .wsub { color: var(--muted); font-size: 13px; }
@@ -364,15 +364,16 @@ kbd { font: 400 11px/1 var(--mono); color: var(--ink-2); padding: 3px 5px; borde
 .wtrack { position: relative; height: 100%; }
 .wgrid .wcol { position: absolute; top: 0; bottom: 0; }
 .wcol.sel:not(.today) .wch b { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--ink-3); }
-.wcol { display: flex; flex-direction: column; min-height: 0; transition: box-shadow 150ms var(--ease), background 150ms var(--ease); }
-.wcol.past { background: var(--fill-soft); box-shadow: none; }
+.wcol { display: flex; flex-direction: column; min-height: 0; border-radius: 14px; background: color-mix(in oklab, var(--ink) 3.5%, transparent); transition: box-shadow 150ms var(--ease), background 150ms var(--ease); }
+.wcol.past { background: color-mix(in oklab, var(--ink) 2%, transparent); }
+.wcol.today { box-shadow: inset 0 0 0 1px var(--line-lit); }
 .wcol.over { box-shadow: var(--edge), inset 0 0 0 1.5px var(--ink); }
-.wcol .wch { all: unset; cursor: pointer; display: flex; align-items: baseline; gap: 6px; padding: 12px 12px 8px; }
+.wcol .wch { all: unset; cursor: pointer; display: flex; align-items: baseline; gap: 6px; padding: 16px 18px 12px; }
 .wcol .wch b { font-weight: 500; font-size: 14px; }
 .wcol .wch .today-tag { font-size: 12px; color: var(--ok); }
 .wcol.past .wch b { color: var(--ink-2); }
 .wcol .wch .m { margin-left: auto; font-size: 12px; color: var(--ink-2); }
-.wsum { padding: 0 12px 8px; display: flex; flex-direction: column; gap: 3px; min-height: 78px; }
+.wsum { padding: 0 18px 10px; display: flex; flex-direction: column; gap: 3px; min-height: 78px; }
 .wbar { display: flex; gap: 1px; height: 4px; border-radius: 4px; overflow: hidden; margin-bottom: 5px; }
 .wbar.empty { background: var(--line); height: 1px; margin-top: 2px; margin-bottom: 6px; }
 .wbar i { display: block; flex-basis: 0; min-width: 2px; background: var(--c); }
@@ -383,8 +384,8 @@ kbd { font: 400 11px/1 var(--mono); color: var(--ink-2); padding: 3px 5px; borde
 .wa.more { color: var(--ink-3); padding-left: 12px; }
 .wbar.empty + .wa.more { padding-left: 0; }
 .wcol .wch:hover b { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line-lit); }
-.wcol .wl { padding: 0 4px 4px; overflow-y: auto; scrollbar-width: none; flex: 0 1 auto; }
-.wcol .wg { flex: 1; min-height: 120px; padding: 4px 6px 8px; overflow: hidden; }
+.wcol .wl { padding: 0 10px 8px; overflow-y: auto; scrollbar-width: none; flex: 0 1 auto; }
+.wcol .wg { flex: 1; min-height: 120px; padding: 4px 12px 12px; overflow: hidden; }
 .wsep { font-size: 11px; color: var(--ink-3); padding: 6px 8px 2px; }
 
 /* layout */
