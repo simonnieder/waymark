@@ -1,7 +1,7 @@
 import { type CSSProperties, useEffect, useMemo, useRef, useState } from "react"
 import { addDays, label, startOfWeek, weekRangeLabel } from "../../shared/dates.ts"
 import type { Task, Workspace } from "../../shared/domain.ts"
-import { hours1, MAX_FOCUS_AIMS, type WeekStats, weekStats } from "../../shared/review.ts"
+import { hours1, MAX_FOCUS_AIMS, type ReviewAim, type WeekStats, weekStats } from "../../shared/review.ts"
 import { send } from "../api.ts"
 import { AimTag } from "../components/AimTag.tsx"
 import { Glyph } from "../components/Glyph.tsx"
@@ -12,6 +12,7 @@ import { openReview, pageReviewWeek, planNextWeek, setReviewWeek, useReviewWeek,
 import { view } from "../state.ts"
 import { toast } from "../ui.ts"
 import { NO_AIM } from "../words.ts"
+import { type AimLook, BlockChart, DayChart, Tooltip, useTip } from "./ReviewCharts.tsx"
 import "../review.css"
 
 wireReviewHash()
@@ -34,8 +35,22 @@ export function ReviewView({ ws, quests, now, today }: Props) {
   const week = useReviewWeek()
   const stats = useMemo(() => weekStats(ws, week, now, today), [ws, week, now, today])
   const scroller = useRef<HTMLDivElement>(null)
+  const { tip, bind, clear } = useTip()
+  // One color and name per aim, shared by both charts and the Aims list.
+  const look = useMemo<AimLook>(() => {
+    const color = new Map(stats.perAim.map((a) => [a.questId, a.color]))
+    return {
+      colorOf: (id) => (id ? (quests.get(id)?.color ?? color.get(id) ?? "var(--rv-other)") : "var(--rv-other)"),
+      nameOf: (id) => (id ? (quests.get(id)?.title ?? "(deleted aim)") : NO_AIM),
+    }
+  }, [stats, quests])
+  // The Aims list's order; the day columns stack in the same order, biggest at the base.
+  const rows = useMemo(() => stats.perAim.filter((a) => a.ms >= 60_000).sort((a, b) => b.ms - a.ms), [stats])
+  const stack = useMemo(() => [...stats.perAim].sort((a, b) => b.ms - a.ms).map((a) => a.questId), [stats])
 
+  // A new week starts at the top, without a stale tooltip.
   useEffect(() => {
+    clear()
     scroller.current?.scrollTo({ top: 0 })
   }, [week])
 
@@ -62,12 +77,24 @@ export function ReviewView({ ws, quests, now, today }: Props) {
           <div className="rv-col">
             <WeekNav week={week} thisWeek={startOfWeek(today)} />
             <Headline stats={stats} />
-            <Aims stats={stats} quests={quests} />
+            <section className="rv-sec">
+              <h2 className="rv-h">Hours by day</h2>
+              <DayChart stats={stats} order={stack} look={look} today={today} bind={bind} />
+            </section>
+            <section className="rv-sec">
+              <div className="rv-hrow">
+                <h2 className="rv-h">Block by block</h2>
+                <span className="rv-st">Ringed: the longest block.</span>
+              </div>
+              <BlockChart stats={stats} look={look} today={today} now={now} clock24={ws.settings.clock24} fallbackStart={ws.settings.dayStartHour} bind={bind} />
+            </section>
+            <Aims stats={stats} rows={rows} quests={quests} look={look} />
             <Reflect key={week} stats={stats} />
             <Details key={`d${week}`} ws={ws} quests={quests} stats={stats} today={today} />
           </div>
         </div>
       </main>
+      <Tooltip tip={tip} />
     </div>
   )
 }
@@ -162,8 +189,7 @@ function TargetEdit({ targetMs }: { targetMs: number }) {
 
 // ---- Aims: icon, name, hours, a thin bar ------------------------------------------------------
 
-function Aims({ stats: s, quests }: { stats: WeekStats; quests: QuestMap }) {
-  const rows = s.perAim.filter((a) => a.ms >= 60_000).sort((a, b) => b.ms - a.ms)
+function Aims({ stats: s, rows, quests, look }: { stats: WeekStats; rows: readonly ReviewAim[]; quests: QuestMap; look: AimLook }) {
   // One scale for every bar: the biggest hours or goal, so 7.6 of 15 h reads as half full.
   const max = Math.max(1, ...rows.map((a) => Math.max(a.ms, a.goalMs ?? 0)))
   return (
@@ -173,8 +199,8 @@ function Aims({ stats: s, quests }: { stats: WeekStats; quests: QuestMap }) {
       <ul className="rv-aims">
         {rows.map((a) => {
           const q = a.questId ? quests.get(a.questId) : undefined
-          const name = a.questId ? (q?.title ?? "(deleted aim)") : NO_AIM
-          const color = a.questId ? (q?.color ?? a.color) : "var(--rv-other)"
+          const name = look.nameOf(a.questId)
+          const color = look.colorOf(a.questId)
           return (
             <li key={a.questId ?? "other"} className="rv-aim">
               <Glyph quest={q} size={13} />

@@ -1,8 +1,9 @@
-/* Review screen. Loaded by views/ReviewView.tsx. One calm column: hours, aims, a reflection, details. */
+/* Review screen. Loaded by views/ReviewView.tsx. One calm column: hours, two charts of the week, aims, a reflection, details. */
 
 :root {
   --rv-other: color-mix(in oklab, var(--ink) 30%, var(--paper));
   --rv-track: color-mix(in oklab, var(--ink) 7%, transparent);
+  --rv-grid: color-mix(in oklab, var(--ink) 8%, transparent);
 }
 
 .rv { flex: 1; min-width: 0; display: flex; position: relative; z-index: 1; }
@@ -39,6 +40,44 @@
 .rv-h { display: block; margin: 0 0 10px; font-size: 13px; font-weight: 500; color: var(--ink-2); }
 .rv-hrow { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .rv-st { font-size: 12px; color: var(--ink-3); font-weight: 400; }
+
+/* hours by day */
+.rv-chart { width: 100%; min-width: 0; }
+.rv-svg { display: block; overflow: visible; }
+.rv-svg text { font-family: var(--mono); font-size: 10.5px; fill: var(--ink-3); letter-spacing: 0; }
+.rv-svg text.strong { fill: var(--ink); }
+.rv-svg .gl { stroke: var(--rv-grid); stroke-width: 1; }
+.rv-svg .base { stroke: var(--line); stroke-width: 1; }
+.rv-svg .nil { fill: var(--ink-4); }
+.rv-svg .hit { fill: transparent; outline: none; }
+.rv-svg .hit:hover, .rv-svg .hit:focus-visible { fill: color-mix(in oklab, var(--ink) 5%, transparent); }
+.rv-svg .hit:focus-visible { stroke: var(--line-lit); stroke-width: 1; }
+
+/* block by block */
+.rv-bc .row { display: grid; grid-template-columns: 30px minmax(0, 1fr) 52px; align-items: center; height: 26px; gap: 10px; }
+.rv-bc .dn { font-size: 12px; color: var(--ink-2); }
+.rv-bc .dn.today { color: var(--ink); font-weight: 500; }
+.rv-bc .trk { position: relative; height: 16px; border-radius: 4px; background: var(--rv-track); }
+.rv-bc .blk { position: absolute; top: 0; bottom: 0; border-radius: 3px; background: var(--c); min-width: 2px; box-shadow: 1px 0 0 var(--pane); outline: none; }
+.rv-bc .blk:hover, .rv-bc .blk:focus-visible { filter: brightness(1.12); }
+.rv-bc .blk:focus-visible { box-shadow: 0 0 0 1.5px var(--line-lit); z-index: 2; }
+.rv-bc .blk.lg { box-shadow: 0 0 0 2px var(--pane), 0 0 0 3.5px var(--ink); z-index: 1; }
+/* The running timer: at least a visible stub, with an open, fading end so it reads as still going. */
+.rv-bc .blk.run { min-width: 8px; border-radius: 3px 0 0 3px; background: linear-gradient(90deg, var(--c) 55%, color-mix(in oklab, var(--c) 35%, transparent)); }
+.rv-bc .tot { font-size: 11.5px; color: var(--ink-2); text-align: right; white-space: nowrap; }
+.rv-bc .hr { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--rv-grid); pointer-events: none; }
+.rv-bc .ax { height: 14px; }
+.rv-bc .ax div { position: relative; height: 12px; }
+.rv-bc .ax div span { position: absolute; transform: translateX(-50%); font: 400 10.5px/1 var(--mono); color: var(--ink-3); }
+
+/* tooltip */
+.rv-tip { position: fixed; z-index: 60; pointer-events: none; background: var(--raised); box-shadow: var(--edge), 0 14px 30px -12px #00000066; border-radius: 9px; padding: 8px 10px; font-size: 12px; line-height: 1.5; min-width: 130px; max-width: 260px; }
+.rv-tip .th { color: var(--ink-2); margin-bottom: 3px; }
+.rv-tip .tr { display: flex; gap: 8px; align-items: baseline; }
+.rv-tip .tr .v { color: var(--ink); font-weight: 500; min-width: 44px; }
+.rv-tip .tr .k { color: var(--ink-2); display: inline-flex; gap: 6px; align-items: center; }
+.rv-tip .key { width: 10px; height: 3px; border-radius: 2px; background: var(--c); }
+.rv-tip .tf { color: var(--ink-3); margin-top: 4px; }
 
 /* aims */
 .rv-aims { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
@@ -88,4 +127,6 @@
   .rv-head { margin-top: 22px; }
   .rv-big .num { font-size: 34px; }
   .rv-sec { margin-top: 30px; }
+  .rv-bc .row { grid-template-columns: 26px minmax(0, 1fr) 46px; gap: 8px; }
+  .rv-bc .tot { font-size: 11px; }
 }
