@@ -47,7 +47,8 @@
 .rv-aim .n { font-size: 14px; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .rv-aim .v { font-size: 13px; color: var(--ink-2); white-space: nowrap; }
 .rv-aim .v .g { color: var(--ink-3); }
-.rv-aim .bar { grid-column: 2 / 4; height: 4px; border-radius: 4px; background: var(--rv-track); overflow: hidden; }
+.rv-aim .bar { position: relative; grid-column: 2 / 4; height: 4px; border-radius: 4px; background: var(--rv-track); overflow: hidden; }
+.rv-aim .bar b { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -2px; background: var(--ink-3); }
 .rv-aim .bar i { display: block; height: 100%; border-radius: 4px; background: var(--c); min-width: 3px; }
 
 /* reflect */

@@ -164,7 +164,8 @@ function TargetEdit({ targetMs }: { targetMs: number }) {
 
 function Aims({ stats: s, quests }: { stats: WeekStats; quests: QuestMap }) {
   const rows = s.perAim.filter((a) => a.ms >= 60_000).sort((a, b) => b.ms - a.ms)
-  const max = Math.max(1, ...rows.map((a) => a.ms))
+  // One scale for every bar: the biggest hours or goal, so 7.6 of 15 h reads as half full.
+  const max = Math.max(1, ...rows.map((a) => Math.max(a.ms, a.goalMs ?? 0)))
   return (
     <section className="rv-sec">
       <h2 className="rv-h">Aims</h2>
@@ -183,7 +184,8 @@ function Aims({ stats: s, quests }: { stats: WeekStats; quests: QuestMap }) {
                 {a.goalMs ? <span className="g"> / {hrs(a.goalMs)}</span> : null} h
               </span>
               <span className="bar" aria-hidden="true">
-                <i style={{ width: `${(a.ms / max) * 100}%`, "--c": color } as CSSProperties} />
+                <i style={{ width: `${Math.min(100, (a.ms / max) * 100)}%`, "--c": color } as CSSProperties} />
+                {a.goalMs ? <b style={{ left: `${(a.goalMs / max) * 100}%` }} /> : null}
               </span>
             </li>
           )
