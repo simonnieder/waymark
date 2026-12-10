@@ -16,7 +16,7 @@
 
 /* Actions at the foot of an open aim. */
 .aim-tools { display: flex; gap: 14px; padding: 10px 5px 2px; font-size: 12.5px; }
-.aim-tools .linkish, .aim-archive .linkish, .aim-done .linkish { font-size: 12.5px; }
+.aim-tools .linkish, .aim-archive .linkish { font-size: 12.5px; }
 .linkish.danger:hover { color: var(--fail); text-decoration-color: color-mix(in oklab, var(--fail) 50%, transparent); }
 
 /* Inline editor. */
@@ -39,12 +39,6 @@
 .ae-custom:focus { box-shadow: inset 0 0 0 1px var(--line-lit); }
 .ae-custom::placeholder { color: var(--ink-4); }
 
-/* The calm line after completing an aim. */
-.aim-done { display: flex; align-items: center; gap: 10px; margin: 0 0 8px; padding: 10px 12px; border-radius: 10px; font-size: 13px; color: var(--ink-2);
-  background: color-mix(in oklab, var(--c) 12%, transparent); animation: aimdone 420ms var(--ease-out) both; }
-.aim-done .ad-mark { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; flex: none; color: var(--paper); background: var(--c); }
-.aim-done .ad-line { flex: 1; min-width: 0; line-height: 1.4; }
-@keyframes aimdone { from { opacity: 0; transform: translateY(-4px); } }
 
 /* Completed archive, collapsed by default. */
 .aim-archive { margin-top: 14px; padding-top: 6px; }

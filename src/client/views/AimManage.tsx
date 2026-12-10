@@ -27,12 +27,11 @@ interface AimUi {
   /** Aim waiting in the delete dialog. */
   deleteId: string | null
   /** The line shown after completing an aim. */
-  done: { id: string; line: string } | null
   /** Aim to flash after the command bar revealed it. */
   flashId: string | null
 }
 
-export const aimUi = createStore<AimUi>({ archive: false, editId: null, deleteId: null, done: null, flashId: null })
+export const aimUi = createStore<AimUi>({ archive: false, editId: null, deleteId: null, flashId: null })
 const patch = (p: Partial<AimUi>) => aimUi.set((s) => ({ ...s, ...p }))
 export const useAimUi = <T,>(f: (s: AimUi) => T) => useStore(aimUi, f)
 
@@ -65,14 +64,13 @@ export async function completeAim(q: Quest, entries: readonly Entry[]) {
   const r = await send({ _tag: "UpdateQuest", id: q.id, status: "completed" })
   if (!r.ok) return
   if (view.get().aimFilter === q.id) setAimFilter(null)
-  patch({ done: { id: q.id, line: completionLine(q.title, aimTotal(entries, q.id)) }, editId: null })
+  patch({ editId: null })
+  toast(completionLine(q.title, aimTotal(entries, q.id)), { action: { label: "Reopen", run: () => void reopenAim(q) } })
 }
 
 export async function reopenAim(q: Quest) {
   const r = await send({ _tag: "UpdateQuest", id: q.id, status: "active" })
   if (!r.ok) return
-  const s = aimUi.get()
-  if (s.done?.id === q.id) patch({ done: null })
 }
 
 // ---- Reordering -------------------------------------------------------------
@@ -279,32 +277,6 @@ export function AimEditor({ quest }: { quest: Quest }) {
 
 // ---- Completion line and archive -------------------------------------------
 
-export function CompletionNote({ ws }: { ws: Workspace }) {
-  const done = useAimUi((s) => s.done)
-  const show = useStore(view, (s) => s.overlay === "aims")
-  useEffect(() => {
-    if (!done) return
-    const id = window.setTimeout(() => aimUi.get().done === done && patch({ done: null }), 12000)
-    return () => window.clearTimeout(id)
-  }, [done])
-  useEffect(() => {
-    if (!show && done) patch({ done: null })
-  }, [show])
-  const q = done ? ws.quests.find((x) => x.id === done.id) : undefined
-  if (!done || !q || q.status !== "completed") return null
-  return (
-    <div className="aim-done" role="status" style={{ "--c": q.color } as CSSProperties}>
-      <span className="ad-mark" aria-hidden="true">
-        <Icon name="check" size={13} />
-      </span>
-      <span className="ad-line">{done.line}</span>
-      <button className="linkish" onClick={() => void reopenAim(q)}>
-        Reopen
-      </button>
-    </div>
-  )
-}
-
 export function CompletedAims({ ws, entries }: { ws: Workspace; entries: readonly Entry[] }) {
   const open = useAimUi((s) => s.archive)
   const flashId = useAimUi((s) => s.flashId)
@@ -390,7 +362,7 @@ export function DeleteAimDialog({ ws, entries }: { ws: Workspace; entries: reado
     if (!r.ok) return
     const v = view.get()
     if (v.aimFilter === q.id) setAimFilter(null)
-    if (aimUi.get().editId === q.id || aimUi.get().done?.id === q.id) patch({ editId: null, done: null })
+    if (aimUi.get().editId === q.id) patch({ editId: null })
     toast(nothing ? `Deleted “${q.title}”` : `Deleted “${q.title}”. Its tasks and time are now under ${target}.`, { action: undoAction })
   }
 

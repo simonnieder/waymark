@@ -66,7 +66,7 @@
 .td-time { width: 62px; text-align: center; }
 .td-num { width: 52px; text-align: center; }
 .td-select { font-family: var(--sans); font-size: 13px; padding-right: 6px; cursor: pointer; }
-.td-select option { background: var(--raised); color: var(--ink); }
+
 
 .rep-more { padding: 0 0 12px 74px; display: flex; flex-direction: column; gap: 8px; }
 .rep-line { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }

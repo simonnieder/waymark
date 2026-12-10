@@ -15,7 +15,7 @@ import { TaskRow } from "../components/TaskRow.tsx"
 import { activeQuests, type QuestMap } from "../lib/derive.ts"
 import { toggleAim, useView } from "../state.ts"
 import { AIM, cap, NO_AIM } from "../words.ts"
-import { AimEditor, AimTools, CompletedAims, CompletionNote, DeleteAimDialog, Grip, useAimReorder, useAimUi } from "./AimManage.tsx"
+import { AimEditor, AimTools, CompletedAims, DeleteAimDialog, Grip, useAimReorder, useAimUi } from "./AimManage.tsx"
 
 interface Props {
   ws: Workspace
@@ -45,7 +45,6 @@ export function AimsView(props: Props) {
             <BackHint />
           </div>
           <p className="dsub">Hours per week over the last two months. Open one to see its later list. Drag the grip to reorder.</p>
-          <CompletionNote ws={ws} />
           <div className={`aims-list${reorder.dragging ? " reordering" : ""}`}>
             {aims.map((q, i) => (
               <Aim key={q?.id ?? ""} {...props} quest={q} max={max} st={stats[i]} reorder={reorder} />

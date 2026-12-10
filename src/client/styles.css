@@ -773,3 +773,6 @@ h1 .dim { color: var(--ink-3); }
 .aimtag .glyph { flex: none; }
 .aimtag-n { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 @media (max-width: 860px) { .aimtag { max-width: 96px; } }
+
+/* Native dropdown lists follow the theme, so options stay readable. */
+select option { background: var(--raised); color: var(--ink); }
