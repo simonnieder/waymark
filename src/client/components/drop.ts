@@ -38,6 +38,20 @@ export function perform(id: string, t: DropTarget) {
   return moveTask(id, b.day, { beforeId: b.id, undoToast: true, ...(b.day === null ? { questId: b.questId } : {}) })
 }
 
+/**
+ * The pointer is on the lower half of the last row in its list: that slot is "after it", which
+ * only the list itself (dropping at the end) can take.
+ */
+function belowLast(e: DragEvent) {
+  const row = (e.target as Element).closest?.(".row[data-drop]")
+  if (!row) return false
+  let n = row.nextElementSibling
+  while (n && !n.matches(".row[data-drop]")) n = n.nextElementSibling
+  if (n) return false
+  const r = row.getBoundingClientRect()
+  return e.clientY > r.top + r.height / 2
+}
+
 /** Every mounted drop target by key, so a touch drag can find what is under the finger. */
 interface Registered {
   target: DropTarget | null
@@ -61,9 +75,13 @@ export function useDrop(target: DropTarget | null) {
     "data-drop": key,
     onDragOver: (e: DragEvent) => {
       if (!drag.taskId || !accepts(target)) return
+      if ("before" in target && belowLast(e)) {
+        if (over) setOver(false)
+        return
+      }
       // Over a row that takes no drop (the dragged one itself), the list must not take it either:
       // that would send the task to the bottom.
-      if ("end" in target && target.end && (e.target as Element).closest?.(".row")) return
+      if ("end" in target && target.end && (e.target as Element).closest?.(".row") && !belowLast(e)) return
       e.preventDefault()
       e.stopPropagation()
       e.dataTransfer.dropEffect = "move"
@@ -76,7 +94,8 @@ export function useDrop(target: DropTarget | null) {
       setOver(false)
       const id = drag.taskId
       if (!id || !accepts(target)) return
-      if ("end" in target && target.end && (e.target as Element).closest?.(".row")) return
+      if ("before" in target && belowLast(e)) return
+      if ("end" in target && target.end && (e.target as Element).closest?.(".row") && !belowLast(e)) return
       e.preventDefault()
       e.stopPropagation()
       drag.taskId = null
