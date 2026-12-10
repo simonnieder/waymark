@@ -170,14 +170,15 @@ export function AimTools({ quest, entries }: { quest: Quest; entries: readonly E
   const editing = useAimUi((s) => s.editId === quest.id)
   return (
     <div className="aim-tools">
-      <button className="linkish" onClick={() => patch({ editId: editing ? null : quest.id })} aria-expanded={editing}>
-        {editing ? "Done editing" : "Edit"}
+      <button className={`chip${editing ? " on" : ""}`} onClick={() => patch({ editId: editing ? null : quest.id })} aria-expanded={editing}>
+        <Icon name="edit" size={13} /> {editing ? "Done" : "Edit"}
       </button>
-      <button className="linkish" onClick={() => void completeAim(quest, entries)}>
-        Complete {AIM.one}
+      <button className="chip" onClick={() => void completeAim(quest, entries)}>
+        <Icon name="check" size={13} /> Complete
       </button>
-      <button className="linkish danger" onClick={() => patch({ deleteId: quest.id })}>
-        Delete…
+      <span className="sp" />
+      <button className="chip danger" onClick={() => patch({ deleteId: quest.id })}>
+        <Icon name="trash" size={13} /> Delete…
       </button>
     </div>
   )

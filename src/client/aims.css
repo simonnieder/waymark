@@ -15,8 +15,9 @@
 .aim.flash::after { border-radius: 10px; }
 
 /* Actions at the foot of an open aim. */
-.aim-tools { display: flex; gap: 14px; padding: 10px 5px 2px; font-size: 12.5px; }
-.aim-tools .linkish, .aim-archive .linkish { font-size: 12.5px; }
+.aim-tools { display: flex; align-items: center; gap: 6px; padding: 10px 0 2px; }
+.aim-tools .sp { flex: 1; }
+.aim-archive .linkish { font-size: 12.5px; }
 .linkish.danger:hover { color: var(--fail); text-decoration-color: color-mix(in oklab, var(--fail) 50%, transparent); }
 
 /* Inline editor. */

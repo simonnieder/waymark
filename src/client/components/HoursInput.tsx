@@ -1,4 +1,8 @@
 import { useEffect, useRef } from "react"
+import { toast } from "../ui.ts"
+
+/** Keep only what an hours value can hold while typing: digits and one decimal mark. */
+export const hoursChars = (v: string) => v.replace(/[^0-9.,]/g, "").replace(/([.,].*)[.,]/g, "$1").slice(0, 5)
 
 /**
  * A small hours field that saves on blur or Enter and reverts on Escape. Empty means "none".
@@ -29,6 +33,7 @@ export function HoursInput(props: {
     const v = Number(raw)
     if (!Number.isFinite(v) || v < 0 || v > 168) {
       el.value = shown
+      toast("Hours must be between 0 and 168.", { tone: "error" })
       return
     }
     const next = Math.round(v * 10) / 10
@@ -45,6 +50,11 @@ export function HoursInput(props: {
         placeholder={props.placeholder ?? "–"}
         aria-label={props.label}
         onFocus={(e) => e.currentTarget.select()}
+        onInput={(e) => {
+          const el = e.currentTarget
+          const clean = hoursChars(el.value)
+          if (clean !== el.value) el.value = clean
+        }}
         onBlur={(e) => commit(e.currentTarget)}
         onKeyDown={(e) => {
           if (e.key === "Enter") e.currentTarget.blur()

@@ -17,7 +17,7 @@ import { draftCommands, isDirty, liveFields, merged, needsScope, type Scope, typ
 import { previewRule } from "../lib/repeat.ts"
 import { estimateLabel, parseEstimate } from "../../shared/quickAdd.ts"
 import { patchView, view } from "../state.ts"
-import { ui } from "../ui.ts"
+import { toast, ui } from "../ui.ts"
 import { AIM, cap, NO_AIM } from "../words.ts"
 import "../task-detail.css"
 
@@ -339,8 +339,10 @@ function EstimateRow({ value, onChange }: { value: number | null; onChange: (min
     const raw = el.value.trim()
     if (!raw) return void (other && onChange(null))
     const min = parseEstimate(raw.replace(/^~/, "").replace(/\s+/g, ""))
-    if (min === undefined) el.value = other
-    else if (min !== value) onChange(min)
+    if (min === undefined) {
+      el.value = other
+      toast("Use minutes or hours, like 50, 1h30 or 1.5h (up to 24h).", { tone: "error" })
+    } else if (min !== value) onChange(min)
   }
   return (
     <div className="td-row">

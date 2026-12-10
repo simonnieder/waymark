@@ -6,6 +6,7 @@ import { send } from "../api.ts"
 import { AimTag } from "../components/AimTag.tsx"
 import { Glyph } from "../components/Glyph.tsx"
 import { Icon } from "../components/Icon.tsx"
+import { hoursChars } from "../components/HoursInput.tsx"
 import { activeQuests, type QuestMap } from "../lib/derive.ts"
 import { listJoin } from "../lib/format.ts"
 import { openReview, pageReviewWeek, planNextWeek, setReviewWeek, useReviewWeek, wireReviewHash } from "../lib/review.ts"
@@ -159,7 +160,8 @@ function TargetEdit({ targetMs }: { targetMs: number }) {
   const commit = (raw: string) => {
     setEditing(false)
     const v = Number(raw.replace(",", "."))
-    if (raw.trim() === "" || !Number.isFinite(v) || v < 0 || v > 168) return
+    if (raw.trim() === "") return
+    if (!Number.isFinite(v) || v < 0 || v > 168) return void toast("Hours must be between 0 and 168.", { tone: "error" })
     const next = Math.round(v * 10) / 10
     if (next !== hours) void send({ _tag: "UpdateSettings", patch: { weeklyTargetHours: next } })
   }
@@ -168,12 +170,14 @@ function TargetEdit({ targetMs }: { targetMs: number }) {
       of
       <input
         autoFocus
-        type="number"
+        type="text"
         inputMode="decimal"
-        min={0}
-        max={168}
-        step={0.5}
         defaultValue={hours || ""}
+        onInput={(e) => {
+          const el = e.currentTarget
+          const clean = hoursChars(el.value)
+          if (clean !== el.value) el.value = clean
+        }}
         aria-label="Weekly target in hours"
         onFocus={(e) => e.currentTarget.select()}
         onBlur={(e) => commit(e.currentTarget.value)}
