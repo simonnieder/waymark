@@ -77,19 +77,23 @@ export function ReviewView({ ws, quests, now, today }: Props) {
           <div className="rv-col">
             <WeekNav week={week} thisWeek={startOfWeek(today)} />
             <Headline stats={stats} />
-            <section className="rv-sec">
-              <h2 className="rv-h">Hours by day</h2>
-              <DayChart stats={stats} order={stack} look={look} today={today} bind={bind} />
-            </section>
-            <section className="rv-sec">
-              <div className="rv-hrow">
-                <h2 className="rv-h">Block by block</h2>
-                <span className="rv-st">Ringed: the longest block.</span>
-              </div>
-              <BlockChart stats={stats} look={look} today={today} now={now} clock24={ws.settings.clock24} fallbackStart={ws.settings.dayStartHour} bind={bind} />
-            </section>
-            <Aims stats={stats} rows={rows} quests={quests} look={look} />
-            <Reflect key={week} stats={stats} />
+            <div className="rv-pair">
+              <section className="rv-sec">
+                <h2 className="rv-h">Hours by day</h2>
+                <DayChart stats={stats} order={stack} look={look} today={today} bind={bind} />
+              </section>
+              <section className="rv-sec">
+                <div className="rv-hrow">
+                  <h2 className="rv-h">Block by block</h2>
+                  <span className="rv-st">Ringed: the longest block.</span>
+                </div>
+                <BlockChart stats={stats} look={look} today={today} now={now} clock24={ws.settings.clock24} fallbackStart={ws.settings.dayStartHour} bind={bind} />
+              </section>
+            </div>
+            <div className="rv-pair">
+              <Aims stats={stats} rows={rows} quests={quests} look={look} />
+              <Reflect key={week} stats={stats} />
+            </div>
             <Details key={`d${week}`} ws={ws} quests={quests} stats={stats} today={today} />
           </div>
         </div>
