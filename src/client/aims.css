@@ -1,4 +1,4 @@
-/* Aims drawer: reorder grip, inline editor, completion line, completed archive, delete dialog. Loaded by views/AimManage.tsx. */
+/* Aims view: reorder grip, inline editor, completion line, completed archive, delete dialog. Loaded by views/AimManage.tsx. */
 
 .glyph-icon { display: inline-grid; place-items: center; line-height: 1; font-family: var(--sans); overflow: hidden; }
 

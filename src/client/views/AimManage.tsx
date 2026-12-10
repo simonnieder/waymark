@@ -14,7 +14,7 @@ import { AIM, cap, NO_AIM } from "../words.ts"
 import "../aims.css"
 
 /**
- * Managing aims in the drawer: reorder (drag the grip, or Alt+↑/↓ on a focused aim),
+ * Managing aims in the aims view: reorder (drag the grip, or Alt+↑/↓ on a focused aim),
  * edit title, colour and icon, complete with a short line of totals, reopen from the
  * Completed archive, and delete with a choice of where its tasks and time go.
  */
@@ -36,9 +36,9 @@ export const aimUi = createStore<AimUi>({ archive: false, editId: null, deleteId
 const patch = (p: Partial<AimUi>) => aimUi.set((s) => ({ ...s, ...p }))
 export const useAimUi = <T,>(f: (s: AimUi) => T) => useStore(aimUi, f)
 
-const aimEl = (id: string) => document.querySelector<HTMLElement>(`.drawer [data-aim="${CSS.escape(id)}"]`)
+const aimEl = (id: string) => document.querySelector<HTMLElement>(`.aimsv [data-aim="${CSS.escape(id)}"]`)
 
-/** Open the drawer on one aim (null = Other): expand it, scroll to it and flash it briefly. */
+/** Open the aims view on one aim (null = Other): expand it, scroll to it and flash it briefly. */
 export function revealAim(id: string | null, quest?: Quest) {
   const key = id ?? ""
   setOverlay("aims")
@@ -53,10 +53,10 @@ export function revealAim(id: string | null, quest?: Quest) {
   window.setTimeout(() => aimUi.get().flashId === key && patch({ flashId: null }), 1900)
 }
 
-/** Focus the new-aim field in the drawer (opening it first). */
+/** Focus the new-aim field in the aims view (opening it first). */
 export function focusNewAim() {
   setOverlay("aims")
-  window.setTimeout(() => document.querySelector<HTMLInputElement>(".drawer .newaim input")?.focus(), 60)
+  window.setTimeout(() => document.querySelector<HTMLInputElement>(".aimsv .newaim input")?.focus(), 60)
 }
 
 const undoAction = { label: "Undo", run: () => void undo() }

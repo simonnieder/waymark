@@ -13,7 +13,7 @@ import { questMap } from "./lib/derive.ts"
 import { openMoveMenu, patchView, setAimFilter, setDay, setOverlay, toggleOverlay, useView, view, zoomCalendar } from "./state.ts"
 import { focusQuickAdd } from "./ui.ts"
 import { AIM, cap } from "./words.ts"
-import { AimsDrawer } from "./views/AimsDrawer.tsx"
+import { AimsView } from "./views/AimsView.tsx"
 import { DayCalendar } from "./views/DayCalendar.tsx"
 import { DayColumn, filterChips, upNext } from "./views/DayColumn.tsx"
 import { pageWeek } from "./lib/days.ts"
@@ -131,8 +131,13 @@ function Shell() {
   return (
     <div className="app">
       <Rail overlay={overlay} pane={phone ? pane : "tasks"} setPane={setPane} phone={phone} />
+      {/* Week, aims and review replace the day view beside the rail; only focus covers everything. */}
       {overlay === "review" ? (
         <ReviewView ws={ws} quests={quests} now={now} today={today} />
+      ) : overlay === "week" ? (
+        <WeekOverview {...shared} />
+      ) : overlay === "aims" ? (
+        <AimsView {...shared} />
       ) : (
       <div className="main">
         <Ribbon {...shared} />
@@ -148,8 +153,6 @@ function Shell() {
         </main>
       </div>
       )}
-      <WeekOverview {...shared} />
-      <AimsDrawer {...shared} />
       <FocusScreen {...shared} />
       <TaskDetail {...shared} />
       <ShortcutsSheet />
@@ -314,7 +317,7 @@ function useKeyboard() {
           toggleOverlay("week")
           break
         case "a":
-          // a: append to the title (vim); Shift+A: the aims drawer.
+          // a: append to the title (vim); Shift+A: the aims view.
           if (ev.shiftKey || !sel) toggleOverlay("aims")
           else patchView({ editId: sel.id, editCaret: "end" })
           break

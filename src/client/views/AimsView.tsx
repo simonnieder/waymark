@@ -8,11 +8,12 @@ import "../settings.css"
 import type { Entry, Quest, Workspace } from "../../shared/domain.ts"
 import { send } from "../api.ts"
 import { useDrop } from "../components/drop.ts"
+import { BackHint } from "../components/BackHint.tsx"
 import { Glyph } from "../components/Glyph.tsx"
 import { QuickAdd } from "../components/QuickAdd.tsx"
 import { TaskRow } from "../components/TaskRow.tsx"
 import { activeQuests, type QuestMap } from "../lib/derive.ts"
-import { setOverlay, toggleAim, useView } from "../state.ts"
+import { toggleAim, useView } from "../state.ts"
 import { AIM, cap, NO_AIM } from "../words.ts"
 import { AimEditor, AimTools, CompletedAims, CompletionNote, DeleteAimDialog, Grip, useAimReorder, useAimUi } from "./AimManage.tsx"
 
@@ -23,9 +24,9 @@ interface Props {
   today: string
 }
 
-export function AimsDrawer(props: Props) {
+/** Your aims, as a view beside the rail: each with its hours, weekly goal and later list. */
+export function AimsView(props: Props) {
   const { ws } = props
-  const show = useView((s) => s.overlay === "aims")
   const active = activeQuests(ws)
   const aims: Array<Quest | null> = [...active, null]
   const reorder = useAimReorder(active.map((q) => q.id))
@@ -33,14 +34,17 @@ export function AimsDrawer(props: Props) {
   // One scale for every sparkline, so a tall bar means the same hours on each row.
   const max = Math.max(3600000, ...stats.flatMap((s) => s.weeks))
   return (
-    <>
-      <div className={`scrim${show ? " show" : ""}`} onClick={() => setOverlay(null)} />
-      <aside className={`drawer${show ? " show" : ""}`} aria-label={cap(AIM.many)} aria-hidden={!show}>
-        <div className="dh">
-          <h2>Your {AIM.many}.</h2>
+    <main className="pane aimsv" aria-label={cap(AIM.many)}>
+      <div className="scroll">
+        <div className="acol">
+          <div className="dh">
+            <h2>
+              Your {AIM.many}
+              <span className="dim">.</span>
+            </h2>
+            <BackHint />
+          </div>
           <p className="dsub">Hours per week over the last two months. Open one to see its later list. Drag the grip to reorder.</p>
-        </div>
-        <div className="dbody scroll">
           <CompletionNote ws={ws} />
           <div className={`aims-list${reorder.dragging ? " reordering" : ""}`}>
             {aims.map((q, i) => (
@@ -50,9 +54,9 @@ export function AimsDrawer(props: Props) {
           <NewAim />
           <CompletedAims ws={ws} entries={props.entries} />
         </div>
-      </aside>
+      </div>
       <DeleteAimDialog ws={ws} entries={props.entries} />
-    </>
+    </main>
   )
 }
 

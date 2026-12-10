@@ -12,6 +12,7 @@ import { dayBounds, msByQuest, questMsInDays, type QuestMap, tasksOn } from "../
 import { monthSpanLabel, mountWindow, scrollFor, STRIP_AHEAD, STRIP_BACK, STRIP_GAP, stripLayout, visibleSpan } from "../lib/strip.ts"
 import { setDay, setOverlay, useView } from "../state.ts"
 import { AIM, NO_AIM } from "../words.ts"
+import { BackHint } from "../components/BackHint.tsx"
 
 interface Props {
   ws: Workspace
@@ -28,9 +29,9 @@ interface Visible {
   focus: string
 }
 
+/** The days side by side, as a view beside the rail. */
 export function WeekOverview(props: Props) {
   const { ws, entries, today } = props
-  const show = useView((s) => s.overlay === "week")
   const sel = useView((s) => s.day)
   const [vis, setVis] = useState<Visible | null>(null)
   // Bumped by the Today button: scroll back even when today is already in view.
@@ -42,7 +43,7 @@ export function WeekOverview(props: Props) {
   const future = week[0] > today
   const atToday = !!vis && vis.first <= today && today <= vis.last
   return (
-    <div className={`wov${show ? " show" : ""}`} role="dialog" aria-label="Week overview" aria-hidden={!show}>
+    <main className="wov" aria-label="Week overview">
       <div className="wh">
         <h2>
           {vis ? monthSpanLabel(vis.first, vis.last) : label.monthYear(sel)}
@@ -67,16 +68,11 @@ export function WeekOverview(props: Props) {
           >
             Today
           </button>
-          <button className="wesc" onClick={() => setOverlay(null)}>
-            <span className="khint">
-              <kbd>W</kbd> or <kbd>Esc</kbd> close
-            </span>
-            <span className="thint">Close</span>
-          </button>
+          <BackHint keys={["W", "Esc"]} />
         </span>
       </div>
-      {show && <Strip {...props} sel={sel} jump={jump} onVisible={setVis} />}
-    </div>
+      <Strip {...props} sel={sel} jump={jump} onVisible={setVis} />
+    </main>
   )
 }
 

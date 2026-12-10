@@ -87,7 +87,7 @@ html.ios-pwa.kb .qsug { top: auto; bottom: calc(100% + 4px); }
   .refl.collapsed .refl-input { display: none; }
 
   /* Chrome you tap or drag, not text you copy. */
-  .rail, .ribbon, .cal-head, .cb, .row, .chip, .fchip, .wcol, .drawer .dh {
+  .rail, .ribbon, .cal-head, .cb, .row, .chip, .fchip, .wcol, .aimsv .dh {
     -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
   .row input, .row textarea, .row [contenteditable] { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
 

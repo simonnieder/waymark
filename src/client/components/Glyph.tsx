@@ -17,7 +17,7 @@ function pattern(seed: string): boolean[] {
 const cache = new Map<string, boolean[]>()
 
 export function Glyph({ quest, size = 15 }: { quest: Quest | null | undefined; size?: number }) {
-  // An aim with its own icon (an emoji or symbol picked in the aims drawer) shows that instead.
+  // An aim with its own icon (an emoji or symbol picked in the aims view) shows that instead.
   if (quest && quest.icon && quest.icon !== DEFAULT_QUEST_ICON)
     return (
       <span className="glyph glyph-icon" style={{ width: size, height: size, fontSize: size * 0.92, color: quest.color }} aria-hidden="true">

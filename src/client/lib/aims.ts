@@ -1,7 +1,7 @@
 import type { Entry } from "../../shared/domain.ts"
 import { formatDuration, toDay } from "../../shared/dates.ts"
 
-/** Pure helpers for managing aims in the drawer: ordering, totals and the completion line. */
+/** Pure helpers for managing aims in the aims view: ordering, totals and the completion line. */
 
 /** Move one id by `delta` places. null when it can't move (already at that end, or unknown). */
 export function shiftId(ids: readonly string[], id: string, delta: number): string[] | null {
