@@ -1,13 +1,15 @@
 /* Task detail panel, repeat editor, notes preview, day reflection and the repeat glyph on rows. */
 
-.tdetail { position: fixed; top: 6px; right: 6px; bottom: 6px; width: min(440px, calc(100vw - 12px)); z-index: 27;
-  background: var(--raised); box-shadow: var(--edge), 0 30px 60px -20px #00000080; border-radius: 14px;
-  transform: translateX(calc(100% + 12px)); visibility: hidden; display: flex; flex-direction: column;
+.tdetail { position: fixed; top: 0; right: 0; bottom: 0; width: min(440px, 100vw); z-index: 27;
+  background: var(--paper); border-left: 1px solid var(--rule);
+  transform: translateX(100%); visibility: hidden; display: flex; flex-direction: column;
   transition: transform 240ms var(--ease-out), visibility 0s linear 240ms; }
 .tdetail.show { transform: none; visibility: visible; transition: transform 240ms var(--ease-out); }
+/* Narrower screens: the pane covers the day, so lift it off with a soft shadow. */
+@media (min-width: 701px) and (max-width: 1179px) { .tdetail { box-shadow: -24px 0 48px -24px #00000080; } }
 /* Wide screens: the panel is a pane; the day view makes room instead of being covered. */
 @media (min-width: 1180px) {
-  :root.detail-open .app > .main, :root.detail-open .app > .rv { margin-right: 446px; transition: margin 240ms var(--ease-out); }
+  :root.detail-open .app > .main, :root.detail-open .app > .rv, :root.detail-open .app > .aimsv, :root.detail-open .app > .wov { margin-right: 440px; transition: margin 240ms var(--ease-out); }
 }
 .td-in { display: flex; flex-direction: column; min-height: 0; flex: 1; outline: none; }
 .td-head { display: flex; align-items: center; gap: 10px; padding: 14px 12px 4px 22px; min-height: 44px; }
