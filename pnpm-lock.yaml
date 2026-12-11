@@ -37,8 +37,8 @@ importers:
         version: 4.4.3
     devDependencies:
       '@anomaly/tear':
-        specifier: ^0.3.0
-        version: 0.3.0(effect@4.1.4)(typescript@5.9.3)
+        specifier: ^0.3.1
+        version: 0.3.1(effect@4.1.4)(typescript@5.9.3)
       '@types/node':
         specifier: ^26.1.1
         version: 26.6.11
@@ -154,40 +154,40 @@ packages:
       typescript:
         optional: true
 
-  '@anomaly/tear-cli-darwin-arm64@0.3.0':
-    resolution: {integrity: sha512-feIaSqSA+0r/Azwbf4wMBbj7TtA5TE/jLebJLpiwyr9eARbHMiMEZOfQXuQ/LjNDGKVbtmr09NFMRfbEHrwCpw==}
+  '@anomaly/tear-cli-darwin-arm64@0.3.1':
+    resolution: {integrity: sha512-c4POHTqXfoz0uVhh4rqWjXiVQ4hNaWAR7gq/uGR/KCDCAt+vgDMcasJzzL9Gi7Fr50lFCAndNq2qPyoRux1TTA==}
     cpu: [arm64]
     os: [darwin]
 
-  '@anomaly/tear-cli-darwin-x64@0.3.0':
-    resolution: {integrity: sha512-XPVhTfxao+ZL5NyyNUalH2qPX3d3f//WKFcUJAtCC3RF01fIslv/irvaCLoisppixhSH2wV/Oc5LXMt98+hXhw==}
+  '@anomaly/tear-cli-darwin-x64@0.3.1':
+    resolution: {integrity: sha512-UfnIW4Jl4NjVTa9ZRMe+vePyW2xObzuzXmIuV2KkMd8+2xoCYNXomIa03VXFkxo/r3oABjzflv82tFyUGL70VA==}
     cpu: [x64]
     os: [darwin]
 
-  '@anomaly/tear-cli-linux-arm64@0.3.0':
-    resolution: {integrity: sha512-fWSvL8/yLmARP9LdT9+FgzKz4Rk28X54uOpAPp/X97SQYGnm6d9FqHmXH//oq+yymT/DuwuEO6h19SpGD5xy2A==}
+  '@anomaly/tear-cli-linux-arm64@0.3.1':
+    resolution: {integrity: sha512-Icrp4CN5Uo467Su+iG470qGhiHQJbzTFYV/OqPeXwYLbFFhNcm7U9RQc+Z5hDrAmnaogDAQJsSAu2DBNpAxaoA==}
     cpu: [arm64]
     os: [linux]
     libc: [glibc]
 
-  '@anomaly/tear-cli-linux-x64@0.3.0':
-    resolution: {integrity: sha512-9miG+yqRiNztWOBYnpUypsxHx7AOZlufhrlys7clrhCbKrkeRt5bMz+VYQd0xkeT9mhLgqy2+zqGkUnl+u6OXw==}
+  '@anomaly/tear-cli-linux-x64@0.3.1':
+    resolution: {integrity: sha512-P2Q6m4ExjmyHAJg5l1baQ3yYgYdfPGym9N4KGvQfYrzwVF8OrYCHa9Rw/mopcmMAq79g5FKH6LOnbx4Skq31Fw==}
     cpu: [x64]
     os: [linux]
     libc: [glibc]
 
-  '@anomaly/tear-cli-win32-arm64@0.3.0':
-    resolution: {integrity: sha512-e9bbW1XxtfsUcv4Uk3gPMfYM4o/TLmHXe/AOjUcd1AoOfaZ7D06d8ZyIBHptdOO9l9Yh3JO6wK8pZU9Hd7fXPw==}
+  '@anomaly/tear-cli-win32-arm64@0.3.1':
+    resolution: {integrity: sha512-PpEaPJyjqwEfqYqfIwJTY0Vo33Uzw6g2FV6iuMz9Y0KHMnfnKs8iy4fH80aUMoL+Otr1wrX/Uw+zNvvw8nIuuA==}
     cpu: [arm64]
     os: [win32]
 
-  '@anomaly/tear-cli-win32-x64@0.3.0':
-    resolution: {integrity: sha512-snCyQKtQmW2IoI6M52TAxXwbgB6UXiK5sApBr/gRPX30XrPelgyB/E4Eh+NXWSlhamRIVqtwxUP8Ya3c6gLlZw==}
+  '@anomaly/tear-cli-win32-x64@0.3.1':
+    resolution: {integrity: sha512-ADweZJMb5LAh870331xhFwgupLQmW63BqnzgFEpnYCfKxkIfXxfvuOE9U2SkSYJcKSJNIrRMte2CTHsJVnghqQ==}
     cpu: [x64]
     os: [win32]
 
-  '@anomaly/tear@0.3.0':
-    resolution: {integrity: sha512-yqQzf/uuQ4JKgnU/M2a3+4Wa7IUlueaO+mES8IXvg9Dxxb6VhgImEoODmkyCmDwyk0V0tmWg20TAimGz0qIeQg==}
+  '@anomaly/tear@0.3.1':
+    resolution: {integrity: sha512-6js2miEDbKt+cd5QjAwKfN1Ume/9AS1daFE5J4DgOX6QBqRVf5TlfLBvwNAkoJP1qrwsjF2pCiomeKPdV7t5pA==}
     engines: {node: '>=18'}
     hasBin: true
     peerDependencies:
@@ -4616,32 +4616,32 @@ snapshots:
     optionalDependencies:
       typescript: 6.0.3
 
-  '@anomaly/tear-cli-darwin-arm64@0.3.0':
+  '@anomaly/tear-cli-darwin-arm64@0.3.1':
     optional: true
 
-  '@anomaly/tear-cli-darwin-x64@0.3.0':
+  '@anomaly/tear-cli-darwin-x64@0.3.1':
     optional: true
 
-  '@anomaly/tear-cli-linux-arm64@0.3.0':
+  '@anomaly/tear-cli-linux-arm64@0.3.1':
     optional: true
 
-  '@anomaly/tear-cli-linux-x64@0.3.0':
+  '@anomaly/tear-cli-linux-x64@0.3.1':
     optional: true
 
-  '@anomaly/tear-cli-win32-arm64@0.3.0':
+  '@anomaly/tear-cli-win32-arm64@0.3.1':
     optional: true
 
-  '@anomaly/tear-cli-win32-x64@0.3.0':
+  '@anomaly/tear-cli-win32-x64@0.3.1':
     optional: true
 
-  '@anomaly/tear@0.3.0(effect@4.1.4)(typescript@5.9.3)':
+  '@anomaly/tear@0.3.1(effect@4.1.4)(typescript@5.9.3)':
     optionalDependencies:
-      '@anomaly/tear-cli-darwin-arm64': 0.3.0
-      '@anomaly/tear-cli-darwin-x64': 0.3.0
-      '@anomaly/tear-cli-linux-arm64': 0.3.0
-      '@anomaly/tear-cli-linux-x64': 0.3.0
-      '@anomaly/tear-cli-win32-arm64': 0.3.0
-      '@anomaly/tear-cli-win32-x64': 0.3.0
+      '@anomaly/tear-cli-darwin-arm64': 0.3.1
+      '@anomaly/tear-cli-darwin-x64': 0.3.1
+      '@anomaly/tear-cli-linux-arm64': 0.3.1
+      '@anomaly/tear-cli-linux-x64': 0.3.1
+      '@anomaly/tear-cli-win32-arm64': 0.3.1
+      '@anomaly/tear-cli-win32-x64': 0.3.1
       effect: 4.1.4
       typescript: 5.9.3
 
