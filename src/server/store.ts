@@ -1,7 +1,7 @@
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises"
 import { homedir } from "node:os"
 import { dirname, join } from "node:path"
-import { Context, Effect, Layer, Schema } from "effect"
+import { Config, Context, Effect, Layer, Schema } from "effect"
 import { Workspace } from "../shared/domain.ts"
 import { StorageError } from "./errors.ts"
 
@@ -13,8 +13,10 @@ export interface Interface {
 
 export class Service extends Context.Service<Service, Interface>()("@waymark/WorkspaceStore") {}
 
-export const defaultDataPath = () =>
-  process.env.WAYMARK_DATA || join(homedir(), ".local", "share", "waymark", "workspace.json")
+/** The workspace file: $WAYMARK_DATA, else ~/.local/share/waymark/workspace.json. */
+export const dataPath = Config.String("WAYMARK_DATA").pipe(
+  Config.withDefault(join(homedir(), ".local", "share", "waymark", "workspace.json")),
+)
 
 const decodeWorkspace = Schema.decodeUnknownEffect(Workspace)
 const encodeWorkspace = Schema.encodeSync(Workspace)
@@ -47,6 +49,13 @@ export const layerFile = (path: string) =>
         catch: (cause) => new StorageError({ message: `Could not write ${path}`, cause }),
       }),
   })
+
+/** The file store at the configured `dataPath`. */
+export const layer = Layer.unwrap(
+  Effect.gen(function* () {
+    return layerFile(yield* dataPath)
+  }),
+)
 
 /** In-memory store for tests. `initial` null means "first run" (the planner seeds). */
 export const layerMemory = (initial: Workspace | null = null) => {

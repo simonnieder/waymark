@@ -1,21 +1,25 @@
 import { fileURLToPath } from "node:url"
 import { NodeRuntime } from "@effect/platform-node"
-import { Effect, Layer } from "effect"
+import { Config, Effect, Layer } from "effect"
+import { Feedback } from "./feedback.ts"
 import { harkBridge } from "./hark.ts"
 import { serveHttp } from "./http.ts"
 import { Planner } from "./planner.ts"
-import { defaultDataPath, WorkspaceStore } from "./store.ts"
+import { WorkspaceStore } from "./store.ts"
 
 /** Waymark server: REST + SSE for the UI and MCP for agents, all over one Planner. */
 
-const host = process.env.WAYMARK_HOST || "127.0.0.1"
-const port = Number(process.env.WAYMARK_PORT || 5180)
-const dataPath = defaultDataPath()
+const ServerConfig = Config.all({
+  host: Config.String("WAYMARK_HOST").pipe(Config.withDefault("127.0.0.1")),
+  port: Config.Port("WAYMARK_PORT").pipe(Config.withDefault(5180)),
+})
 const staticDir = fileURLToPath(new URL("../../dist", import.meta.url))
 
-const AppLayer = Planner.layer().pipe(Layer.provide(WorkspaceStore.layerFile(dataPath)))
+const AppLayer = Layer.mergeAll(Planner.layer().pipe(Layer.provide(WorkspaceStore.layer)), Feedback.layer)
 
 const program = Effect.gen(function* () {
+  const { host, port } = yield* ServerConfig
+  const dataPath = yield* WorkspaceStore.dataPath
   yield* serveHttp({ host, port, staticDir })
   yield* harkBridge
   yield* Effect.logInfo(`Waymark listening on http://${host}:${port} (data: ${dataPath}; MCP at /mcp)`)

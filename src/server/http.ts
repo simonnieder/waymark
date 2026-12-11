@@ -5,7 +5,7 @@ import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/
 import { Cause, type Context, Effect, Exit, Fiber, PubSub } from "effect"
 import type { CommandResult } from "../shared/commands.ts"
 import type { Workspace } from "../shared/domain.ts"
-import { createMcpServer } from "./mcp.ts"
+import { createMcpServer, type Services } from "./mcp.ts"
 import { Planner } from "./planner.ts"
 
 /**
@@ -67,7 +67,7 @@ function readBody(req: IncomingMessage): Promise<string> {
 
 const sseEvent = (ws: Workspace) => `event: workspace\ndata: ${JSON.stringify(ws)}\n\n`
 
-export function makeRequestHandler(context: Context.Context<Planner.Service>, options: Pick<HttpOptions, "staticDir"> = {}) {
+export function makeRequestHandler(context: Context.Context<Services>, options: Pick<HttpOptions, "staticDir"> = {}) {
   const runExit = Effect.runPromiseExitWith(context)
   const runFork = Effect.runForkWith(context)
   const staticRoot = options.staticDir && existsSync(join(options.staticDir, "index.html")) ? resolve(options.staticDir) : undefined
@@ -184,7 +184,7 @@ export function makeRequestHandler(context: Context.Context<Planner.Service>, op
 /** Start listening; the server (and open SSE streams) close when the scope closes. */
 export const serveHttp = (options: HttpOptions) =>
   Effect.gen(function* () {
-    const context = yield* Effect.context<Planner.Service>()
+    const context = yield* Effect.context<Services>()
     const handler = makeRequestHandler(context, options)
     return yield* Effect.acquireRelease(
       Effect.callback<Server, Error>((resume) => {

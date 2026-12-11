@@ -1,9 +1,12 @@
 import assert from "node:assert/strict"
 import type { AddressInfo } from "node:net"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
 import { test } from "node:test"
 import { Client } from "@modelcontextprotocol/sdk/client/index.js"
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js"
 import { Effect, Layer } from "effect"
+import { Feedback } from "../src/server/feedback.ts"
 import { serveHttp } from "../src/server/http.ts"
 import { Planner, type CommandOk } from "../src/server/planner.ts"
 import { emptyWorkspace } from "../src/server/seed.ts"
@@ -13,7 +16,10 @@ import type { Workspace } from "../src/shared/domain.ts"
 
 /** Start the real HTTP server on a random port over an in-memory workspace and run `scenario`. */
 function withServer(scenario: (base: string) => Promise<void>) {
-  const layer = Planner.layer({ refresh: false }).pipe(Layer.provide(WorkspaceStore.layerMemory(emptyWorkspace())))
+  const layer = Layer.mergeAll(
+    Planner.layer({ refresh: false }).pipe(Layer.provide(WorkspaceStore.layerMemory(emptyWorkspace()))),
+    Feedback.layerFile(join(tmpdir(), `waymark-feedback-${process.pid}.jsonl`)),
+  )
   return Effect.runPromise(
     Effect.gen(function* () {
       const server = yield* serveHttp({ host: "127.0.0.1", port: 0 })

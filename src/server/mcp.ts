@@ -8,7 +8,7 @@ import { quickAddCommand } from "../shared/quickAdd.ts"
 import { describe as describeRule } from "../shared/recurrence.ts"
 import type { DecodeError, PlannerError } from "./errors.ts"
 import { Planner } from "./planner.ts"
-import { addFeedback, readFeedback } from "./feedback.ts"
+import { Feedback } from "./feedback.ts"
 import type { HoursSummary, WeekReview } from "./queries.ts"
 
 /**
@@ -24,7 +24,10 @@ Start with get_overview. Days accept "today", "tomorrow", "yesterday", a weekday
 /** Bad tool input that we catch before building a Command. */
 class InputError extends Data.TaggedError("InputError")<{ readonly message: string }> {}
 
-type ToolError = PlannerError | DecodeError | InputError
+type ToolError = PlannerError | DecodeError | InputError | Feedback.StorageError
+
+/** What the MCP tools run against. */
+export type Services = Planner.Service | Feedback.Service
 type ToolOutput = { text: string; data?: Record<string, unknown> }
 
 // ---------------------------------------------------------------------------
@@ -131,11 +134,11 @@ const fmtQuest = (q: Quest) =>
 
 const ok = (text: string, data?: Record<string, unknown>): ToolOutput => ({ text, data })
 
-export function createMcpServer(context: Context.Context<Planner.Service>): McpServer {
+export function createMcpServer(context: Context.Context<Services>): McpServer {
   const server = new McpServer(SERVER_INFO, { instructions: INSTRUCTIONS })
   const runPromiseExit = Effect.runPromiseExitWith(context)
 
-  async function run(program: Effect.Effect<ToolOutput, ToolError, Planner.Service>): Promise<CallToolResult> {
+  async function run(program: Effect.Effect<ToolOutput, ToolError, Services>): Promise<CallToolResult> {
     const exit = await runPromiseExit(program)
     if (Exit.isSuccess(exit)) {
       const { text, data } = exit.value
@@ -173,7 +176,7 @@ export function createMcpServer(context: Context.Context<Planner.Service>): McpS
     name: string,
     description: string,
     inputSchema: S,
-    handler: (args: z.infer<z.ZodObject<S>>) => Effect.Effect<ToolOutput, ToolError, Planner.Service>,
+    handler: (args: z.infer<z.ZodObject<S>>) => Effect.Effect<ToolOutput, ToolError, Services>,
     annotations: { readOnlyHint?: boolean; destructiveHint?: boolean } = {},
   ) =>
     server.registerTool(name, { description, inputSchema, annotations }, ((args: z.infer<z.ZodObject<S>>) =>
@@ -811,7 +814,7 @@ export function createMcpServer(context: Context.Context<Planner.Service>): McpS
       tool: z.string().optional().describe("The tool this is about, if any"),
     },
     ({ message, kind, tool: about }) =>
-      Effect.map(addFeedback({ message, kind: kind ?? "idea", ...(about ? { tool: about } : {}) }), (f) => ({
+      Effect.map(Feedback.Service.use((fb) => fb.add({ message, kind: kind ?? "idea", ...(about ? { tool: about } : {}) })), (f) => ({
         text: `Thanks, noted (${f.kind}${f.tool ? `, ${f.tool}` : ""}).`,
         data: { id: f.id },
       })),
@@ -823,7 +826,7 @@ export function createMcpServer(context: Context.Context<Planner.Service>): McpS
     "Read the feedback left so far, newest first.",
     { limit: z.number().int().positive().max(200).optional().describe("Default 20") },
     ({ limit }) =>
-      Effect.map(readFeedback(limit ?? 20), (items) => ({
+      Effect.map(Feedback.Service.use((fb) => fb.list(limit ?? 20)), (items) => ({
         text: items.length
           ? items.map((f) => `${new Date(f.at).toISOString().slice(0, 16).replace("T", " ")} [${f.kind}${f.tool ? ` ${f.tool}` : ""}] ${f.message}`).join("\n")
           : "No feedback yet.",
