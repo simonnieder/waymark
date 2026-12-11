@@ -21,10 +21,10 @@ import type { Command } from "../src/shared/commands.ts"
 import { addDays } from "../src/shared/dates.ts"
 import { MIN_TIMER_ENTRY_MS } from "../src/shared/entries.ts"
 import type { Workspace } from "../src/shared/domain.ts"
-import { Planner, plannerLayer } from "../src/server/planner.ts"
+import { Planner } from "../src/server/planner.ts"
 import { emptyWorkspace } from "../src/server/seed.ts"
 import type { StorageError } from "../src/server/errors.ts"
-import { memoryStore } from "../src/server/store.ts"
+import { WorkspaceStore } from "../src/server/store.ts"
 
 process.env.TZ = "Europe/Vienna"
 
@@ -60,7 +60,7 @@ interface Snap {
 }
 
 interface App {
-  rt: ManagedRuntime.ManagedRuntime<Planner | TestClock.TestClock, StorageError>
+  rt: ManagedRuntime.ManagedRuntime<Planner.Service | TestClock.TestClock, StorageError>
   title: number
 }
 
@@ -103,7 +103,7 @@ const toCommand = (a: Act, s: Snap, n: number): Command | null => {
 const snapshot = (app: App): Promise<Snap> =>
   app.rt.runPromise(
     Effect.gen(function* () {
-      const p = yield* Planner
+      const p = yield* Planner.Service
       const ws = yield* p.workspace
       const { now, today } = yield* p.now
       return { now, today, revision: ws.revision, tasks: ws.tasks, entries: ws.entries, timer: ws.timer, quests: ws.quests }
@@ -113,8 +113,8 @@ const snapshot = (app: App): Promise<Snap> =>
 export const planner = host<App, Act, Reply, Snap>({
   async open() {
     let n = 0
-    const layer = plannerLayer({ refresh: false, newId: () => `t${++n}` }).pipe(
-      Layer.provide(memoryStore(initial())),
+    const layer = Planner.layer({ refresh: false, newId: () => `t${++n}` }).pipe(
+      Layer.provide(WorkspaceStore.layerMemory(initial())),
       Layer.provideMerge(TestClock.layer()),
     )
     const rt = ManagedRuntime.make(layer)
@@ -135,7 +135,7 @@ async function run(app: App, a: Act): Promise<Reply> {
   }
   const cmd = toCommand(a, await snapshot(app), ++app.title)
   if (!cmd) return { ok: false, error: "gone" }
-  const exit = await app.rt.runPromiseExit(Planner.use((p) => p.execute(cmd)))
+  const exit = await app.rt.runPromiseExit(Planner.Service.use((p) => p.execute(cmd)))
   if (Exit.isSuccess(exit)) return { ok: true, revision: exit.value.revision }
   const err = exit.cause.reasons.find((r) => r._tag === "Fail")
   if (!err) throw new Error(`defect: ${String(exit.cause)}`)

@@ -3,8 +3,8 @@ import { NodeRuntime } from "@effect/platform-node"
 import { Effect, Layer } from "effect"
 import { harkBridge } from "./hark.ts"
 import { serveHttp } from "./http.ts"
-import { plannerLayer } from "./planner.ts"
-import { defaultDataPath, fileStore } from "./store.ts"
+import { Planner } from "./planner.ts"
+import { defaultDataPath, WorkspaceStore } from "./store.ts"
 
 /** Waymark server: REST + SSE for the UI and MCP for agents, all over one Planner. */
 
@@ -13,7 +13,7 @@ const port = Number(process.env.WAYMARK_PORT || 5180)
 const dataPath = defaultDataPath()
 const staticDir = fileURLToPath(new URL("../../dist", import.meta.url))
 
-const AppLayer = plannerLayer().pipe(Layer.provide(fileStore(dataPath)))
+const AppLayer = Planner.layer().pipe(Layer.provide(WorkspaceStore.layerFile(dataPath)))
 
 const program = Effect.gen(function* () {
   yield* serveHttp({ host, port, staticDir })

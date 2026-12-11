@@ -5,15 +5,15 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js"
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js"
 import { Effect, Layer } from "effect"
 import { serveHttp } from "../src/server/http.ts"
-import { plannerLayer, type CommandOk } from "../src/server/planner.ts"
+import { Planner, type CommandOk } from "../src/server/planner.ts"
 import { emptyWorkspace } from "../src/server/seed.ts"
-import { memoryStore } from "../src/server/store.ts"
+import { WorkspaceStore } from "../src/server/store.ts"
 import { addDays, toDay, weekdayIndex } from "../src/shared/dates.ts"
 import type { Workspace } from "../src/shared/domain.ts"
 
 /** Start the real HTTP server on a random port over an in-memory workspace and run `scenario`. */
 function withServer(scenario: (base: string) => Promise<void>) {
-  const layer = plannerLayer({ refresh: false }).pipe(Layer.provide(memoryStore(emptyWorkspace())))
+  const layer = Planner.layer({ refresh: false }).pipe(Layer.provide(WorkspaceStore.layerMemory(emptyWorkspace())))
   return Effect.runPromise(
     Effect.gen(function* () {
       const server = yield* serveHttp({ host: "127.0.0.1", port: 0 })

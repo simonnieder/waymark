@@ -62,7 +62,7 @@ export function timerActivity(ws: Workspace, timer: Timer, now: number) {
 export const harkBridge = Effect.gen(function* () {
   const config = yield* loadConfig
   if (!config) return yield* Effect.logInfo("Hark: no config, Live Activity off")
-  const planner = yield* Planner
+  const planner = yield* Planner.Service
 
   /** One Hark API call; true on success. Failures are logged, never raised. */
   const call = (path: string, method: string, body: unknown, quiet = false) =>

@@ -67,7 +67,7 @@ function readBody(req: IncomingMessage): Promise<string> {
 
 const sseEvent = (ws: Workspace) => `event: workspace\ndata: ${JSON.stringify(ws)}\n\n`
 
-export function makeRequestHandler(context: Context.Context<Planner>, options: Pick<HttpOptions, "staticDir"> = {}) {
+export function makeRequestHandler(context: Context.Context<Planner.Service>, options: Pick<HttpOptions, "staticDir"> = {}) {
   const runExit = Effect.runPromiseExitWith(context)
   const runFork = Effect.runForkWith(context)
   const staticRoot = options.staticDir && existsSync(join(options.staticDir, "index.html")) ? resolve(options.staticDir) : undefined
@@ -77,7 +77,7 @@ export function makeRequestHandler(context: Context.Context<Planner>, options: P
     const to = url.searchParams.get("to")
     if ((from && !DAY.test(from)) || (to && !DAY.test(to)) || (!from !== !to))
       return fail(res, 400, "InvalidQuery", "from and to must both be YYYY-MM-DD")
-    const exit = await runExit(Planner.use((p) => p.materialize(from ?? undefined, to ?? undefined)))
+    const exit = await runExit(Planner.Service.use((p) => p.materialize(from ?? undefined, to ?? undefined)))
     if (Exit.isSuccess(exit)) return sendJson(res, 200, exit.value)
     return fail(res, 500, "StorageError", Cause.pretty(exit.cause))
   }
@@ -89,7 +89,7 @@ export function makeRequestHandler(context: Context.Context<Planner>, options: P
     } catch (e) {
       return fail(res, 400, "DecodeError", `Body must be a JSON command: ${(e as Error).message}`)
     }
-    const exit = await runExit(Planner.use((p) => p.executeUnknown(input)))
+    const exit = await runExit(Planner.Service.use((p) => p.executeUnknown(input)))
     if (Exit.isSuccess(exit)) return sendJson(res, 200, { ok: true, ...exit.value } satisfies CommandResult)
     const error = Exit.findErrorOption(exit)
     if (error._tag === "None") return fail(res, 500, "Defect", Cause.pretty(exit.cause))
@@ -107,7 +107,7 @@ export function makeRequestHandler(context: Context.Context<Planner>, options: P
     const fiber = runFork(
       Effect.scoped(
         Effect.gen(function* () {
-          const planner = yield* Planner
+          const planner = yield* Planner.Service
           const sub = yield* planner.changes // subscribe first, so nothing slips between snapshot and stream
           res.write(sseEvent(yield* planner.workspace))
           while (true) res.write(sseEvent(yield* PubSub.take(sub)))
@@ -164,7 +164,7 @@ export function makeRequestHandler(context: Context.Context<Planner>, options: P
     const route = `${req.method} ${url.pathname}`
     try {
       if (route === "GET /api/health") {
-        const exit = await runExit(Planner.use((p) => p.workspace))
+        const exit = await runExit(Planner.Service.use((p) => p.workspace))
         return sendJson(res, 200, { ok: true, revision: Exit.isSuccess(exit) ? exit.value.revision : null })
       }
       if (route === "GET /api/workspace") return await workspace(url, res)
@@ -184,7 +184,7 @@ export function makeRequestHandler(context: Context.Context<Planner>, options: P
 /** Start listening; the server (and open SSE streams) close when the scope closes. */
 export const serveHttp = (options: HttpOptions) =>
   Effect.gen(function* () {
-    const context = yield* Effect.context<Planner>()
+    const context = yield* Effect.context<Planner.Service>()
     const handler = makeRequestHandler(context, options)
     return yield* Effect.acquireRelease(
       Effect.callback<Server, Error>((resume) => {

@@ -17,7 +17,7 @@ export interface CommandOk {
 /** The longest range a single read may materialize, to keep a bad query cheap. */
 const MAX_RANGE_DAYS = 400
 
-export interface PlannerShape {
+export interface Interface {
   /** Apply a command; commits, persists and broadcasts on success. */
   readonly execute: (command: Command) => Effect.Effect<CommandOk, PlannerError>
   /** Decode unknown JSON as a Command, then execute it. */
@@ -52,17 +52,17 @@ interface State {
 
 const decodeCommand = Schema.decodeUnknownEffect(Command)
 
-export class Planner extends Context.Service<Planner, PlannerShape>()("waymark/Planner") {}
+export class Service extends Context.Service<Service, Interface>()("@waymark/Planner") {}
 
-export interface PlannerOptions {
+export interface Options {
   readonly newId?: () => string
   /** Re-materialize the default window on this schedule (default hourly; set false in tests). */
   readonly refresh?: boolean
 }
 
-export const makePlanner = (options: PlannerOptions = {}) =>
+export const make = (options: Options = {}) =>
   Effect.gen(function* () {
-    const store = yield* WorkspaceStore
+    const store = yield* WorkspaceStore.Service
     const newId = options.newId ?? randomId
     const ctxNow = Effect.map(Clock.currentTimeMillis, (now) => makeCtx(now, newId))
 
@@ -81,8 +81,8 @@ export const makePlanner = (options: PlannerOptions = {}) =>
     /** Persist and broadcast a new workspace while holding the lock. */
     const commit = (next: Workspace) => Effect.andThen(store.save(next), PubSub.publish(pubsub, next))
 
-    const execute = (command: Command): Effect.Effect<CommandOk, PlannerError> =>
-      SynchronizedRef.modifyEffect(ref, (state) =>
+    const execute = Effect.fn("Planner.execute")(function* (command: Command): Effect.fn.Return<CommandOk, PlannerError> {
+      return yield* SynchronizedRef.modifyEffect(ref, (state) =>
         Effect.gen(function* () {
           if (command._tag === "Undo") {
             const prev = state.undo[state.undo.length - 1]
@@ -109,9 +109,10 @@ export const makePlanner = (options: PlannerOptions = {}) =>
           return [result, { ws: next, undo: [...state.undo, state.ws].slice(-UNDO_LIMIT) }] as const
         }),
       )
+    })
 
-    const materializeRange = (from?: string, to?: string) =>
-      SynchronizedRef.modifyEffect(ref, (state) =>
+    const materializeRange = Effect.fn("Planner.materialize")(function* (from?: string, to?: string) {
+      return yield* SynchronizedRef.modifyEffect(ref, (state) =>
         Effect.gen(function* () {
           const ctx = yield* ctxNow
           const draft = cloneDraft(state.ws)
@@ -129,6 +130,7 @@ export const makePlanner = (options: PlannerOptions = {}) =>
           return [next, { ...state, ws: next }] as const
         }),
       )
+    })
 
     /** Rollover without materializing (startup when refresh is disabled, e.g. in tests). */
     const rolloverOnly = SynchronizedRef.modifyEffect(ref, (state) =>
@@ -173,9 +175,9 @@ export const makePlanner = (options: PlannerOptions = {}) =>
       }).pipe(Effect.repeat(Schedule.spaced("1 minute")), Effect.forkScoped)
     }
 
-    const service: PlannerShape = {
+    return Service.of({
       execute,
-      executeUnknown: (input) =>
+      executeUnknown: (input: unknown) =>
         decodeCommand(input).pipe(
           Effect.mapError((e) => new DecodeError({ message: e.message })),
           Effect.flatMap(execute),
@@ -194,11 +196,12 @@ export const makePlanner = (options: PlannerOptions = {}) =>
         readFresh(startOfWeek(day), addDays(startOfWeek(day), 6), (ws, now) => Q.weekReview(ws, day, now)),
       overview: Effect.flatMap(materializeRange(), (ws) => Effect.map(Clock.currentTimeMillis, (now) => Q.overview(ws, now))),
       now: Effect.map(ctxNow, ({ now, today }) => ({ now, today })),
-    }
-    return service
+    })
   })
 
 const capRange = (from: string, to: string): [string, string] =>
   diffDays(from, to) <= MAX_RANGE_DAYS ? [from, to] : [from, addDays(from, MAX_RANGE_DAYS)]
 
-export const plannerLayer = (options?: PlannerOptions) => Layer.effect(Planner, makePlanner(options))
+export const layer = (options?: Options) => Layer.effect(Service, make(options))
+
+export * as Planner from "./planner.ts"

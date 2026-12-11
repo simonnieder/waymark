@@ -145,14 +145,14 @@ test("recurrence: materialized copies and delete scopes", () =>
       assert.equal(new Set(copies()).size, copies().length, "one copy per day")
 
       // Reads with a range materialize further out.
-      yield* Planner.use((p) => p.materialize(addDays(TODAY, 60), addDays(TODAY, 70)))
+      yield* Planner.Service.use((p) => p.materialize(addDays(TODAY, 60), addDays(TODAY, 70)))
       w = yield* ws
       assert.equal(copies().length, 71)
 
       const day = (n: number) => w.tasks.find((x) => x.seriesId === seriesId && x.day === addDays(TODAY, n))!
       // this: skip one day, never re-created
       yield* exec({ _tag: "DeleteTask", id: day(2).id, scope: "this" })
-      yield* Planner.use((p) => p.materialize(TODAY, addDays(TODAY, 10)))
+      yield* Planner.Service.use((p) => p.materialize(TODAY, addDays(TODAY, 10)))
       w = yield* ws
       assert.equal(day(2), undefined)
       assert.deepEqual(w.series[0].skipped, [addDays(TODAY, 2)])

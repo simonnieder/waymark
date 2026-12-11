@@ -27,7 +27,7 @@ const task = (id: string, day: string | null, order: number, extra: Partial<Task
 const titlesOn = (w: Workspace, day: string | null) =>
   w.tasks.filter((t) => t.day === day).sort((a, b) => a.order - b.order).map((t) => t.title)
 
-const materialize = Planner.use((p) => p.materialize())
+const materialize = Planner.Service.use((p) => p.materialize())
 
 test("rollover on startup: undone past tasks go to the top of today in order; done ones stay", () => {
   const initial: Workspace = {
@@ -98,7 +98,7 @@ test("rollover at a day change: on read and after a command, broadcast, no undo 
 
       yield* Effect.scoped(
         Effect.gen(function* () {
-          const sub = yield* Planner.use((p) => p.changes)
+          const sub = yield* Planner.Service.use((p) => p.changes)
           yield* TestClock.adjust("1 day")
           const w = yield* materialize
           assert.equal(w.revision, rev0 + 1)

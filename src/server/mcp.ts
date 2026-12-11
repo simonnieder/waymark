@@ -131,11 +131,11 @@ const fmtQuest = (q: Quest) =>
 
 const ok = (text: string, data?: Record<string, unknown>): ToolOutput => ({ text, data })
 
-export function createMcpServer(context: Context.Context<Planner>): McpServer {
+export function createMcpServer(context: Context.Context<Planner.Service>): McpServer {
   const server = new McpServer(SERVER_INFO, { instructions: INSTRUCTIONS })
   const runPromiseExit = Effect.runPromiseExitWith(context)
 
-  async function run(program: Effect.Effect<ToolOutput, ToolError, Planner>): Promise<CallToolResult> {
+  async function run(program: Effect.Effect<ToolOutput, ToolError, Planner.Service>): Promise<CallToolResult> {
     const exit = await runPromiseExit(program)
     if (Exit.isSuccess(exit)) {
       const { text, data } = exit.value
@@ -149,7 +149,7 @@ export function createMcpServer(context: Context.Context<Planner>): McpServer {
 
   /** Context shared by most tools. */
   const env = Effect.gen(function* () {
-    const planner = yield* Planner
+    const planner = yield* Planner.Service
     const { now, today } = yield* planner.now
     const ws = yield* planner.workspace
     return { planner, now, today, ws }
@@ -158,7 +158,7 @@ export function createMcpServer(context: Context.Context<Planner>): McpServer {
   /** Execute a command object, then describe the affected task. */
   const commandThen = (command: Record<string, unknown>, describe: (ws: Workspace, createdId?: string) => string) =>
     Effect.gen(function* () {
-      const planner = yield* Planner
+      const planner = yield* Planner.Service
       const result = yield* planner.executeUnknown(command)
       const ws = yield* planner.workspace
       return ok(describe(ws, result.createdId), { ...result })
@@ -173,7 +173,7 @@ export function createMcpServer(context: Context.Context<Planner>): McpServer {
     name: string,
     description: string,
     inputSchema: S,
-    handler: (args: z.infer<z.ZodObject<S>>) => Effect.Effect<ToolOutput, ToolError, Planner>,
+    handler: (args: z.infer<z.ZodObject<S>>) => Effect.Effect<ToolOutput, ToolError, Planner.Service>,
     annotations: { readOnlyHint?: boolean; destructiveHint?: boolean } = {},
   ) =>
     server.registerTool(name, { description, inputSchema, annotations }, ((args: z.infer<z.ZodObject<S>>) =>
@@ -187,7 +187,7 @@ export function createMcpServer(context: Context.Context<Planner>): McpServer {
 
   tool("get_overview", "Today at a glance: today's tasks, overdue tasks, the running timer, and quest hours today and this week against the weekly target. Start here.", {}, () =>
     Effect.gen(function* () {
-      const planner = yield* Planner
+      const planner = yield* Planner.Service
       const o = yield* planner.overview
       const ws = yield* planner.workspace
       const timer = o.timer ? `⏱ Timer running on "${o.timer.task?.title ?? "?"}" for ${hours(o.timer.elapsedMs)}` : "No timer running"
