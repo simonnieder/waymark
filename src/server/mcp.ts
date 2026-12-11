@@ -180,7 +180,7 @@ export function createMcpServer(context: Context.Context<Services>): McpServer {
     annotations: { readOnlyHint?: boolean; destructiveHint?: boolean } = {},
   ) =>
     server.registerTool(name, { description, inputSchema, annotations }, ((args: z.infer<z.ZodObject<S>>) =>
-      run(handler(args))) as never)
+      run(handler(args).pipe(Effect.withSpan(`Mcp.${name}`)))) as never)
 
   const dayArg = z.string().describe('"today", "tomorrow", "yesterday", a weekday name, or YYYY-MM-DD')
   const questArg = z.string().describe("Quest id or title")
