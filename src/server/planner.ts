@@ -111,7 +111,8 @@ export const make = (options: Options = {}) =>
       )
     })
 
-    const materializeRange = Effect.fn("Planner.materialize")(function* (from?: string, to?: string) {
+    /** Materialize and roll over under the lock; yields the workspace and the one `now` it used. */
+    const refreshAt = Effect.fn("Planner.materialize")(function* (from?: string, to?: string) {
       return yield* SynchronizedRef.modifyEffect(ref, (state) =>
         Effect.gen(function* () {
           const ctx = yield* ctxNow
@@ -123,14 +124,16 @@ export const make = (options: Options = {}) =>
             created += materialize(draft, capped[0], capped[1], ctx)
           }
           const moved = rollover(draft, ctx)
-          if (created === 0 && moved === 0) return [state.ws, state] as const
+          if (created === 0 && moved === 0) return [{ ws: state.ws, now: ctx.now }, state] as const
           draft.revision = state.ws.revision + 1
           const next = draft as Workspace
           yield* commit(next)
-          return [next, { ...state, ws: next }] as const
+          return [{ ws: next, now: ctx.now }, { ...state, ws: next }] as const
         }),
       )
     })
+
+    const materializeRange = (from?: string, to?: string) => Effect.map(refreshAt(from, to), ({ ws }) => ws)
 
     /** Rollover without materializing (startup when refresh is disabled, e.g. in tests). */
     const rolloverOnly = SynchronizedRef.modifyEffect(ref, (state) =>
@@ -150,12 +153,9 @@ export const make = (options: Options = {}) =>
         return f(ws, yield* Clock.currentTimeMillis)
       })
 
-    /** Read after making sure recurring copies around `day` exist. */
-    const readFresh = <A>(from: string, to: string, f: (ws: Workspace, now: number) => A) =>
-      Effect.gen(function* () {
-        const ws = yield* materializeRange(from, to)
-        return f(ws, yield* Clock.currentTimeMillis)
-      })
+    /** Read after making sure recurring copies in [from, to] exist, at the same `now`. */
+    const readFresh = <A>(from: string | undefined, to: string | undefined, f: (ws: Workspace, now: number) => A) =>
+      Effect.map(refreshAt(from, to), ({ ws, now }) => f(ws, now))
 
     // Startup: roll unfinished past tasks over to today (and materialize, unless disabled).
     if (options.refresh !== false) yield* materializeRange()
@@ -198,7 +198,7 @@ export const make = (options: Options = {}) =>
       dayReview: (day) => readFresh(day, day, (ws, now) => Q.dayReview(ws, day, now)),
       weekReview: (day) =>
         readFresh(startOfWeek(day), addDays(startOfWeek(day), 6), (ws, now) => Q.weekReview(ws, day, now)),
-      overview: Effect.flatMap(materializeRange(), (ws) => Effect.map(Clock.currentTimeMillis, (now) => Q.overview(ws, now))),
+      overview: readFresh(undefined, undefined, (ws, now) => Q.overview(ws, now)),
       now: Effect.map(ctxNow, ({ now, today }) => ({ now, today })),
     })
   })
