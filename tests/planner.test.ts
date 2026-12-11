@@ -5,6 +5,7 @@ import { TestClock } from "effect/testing"
 import { addDays } from "../src/shared/dates.ts"
 import type { Task } from "../src/shared/domain.ts"
 import { Planner } from "../src/server/planner.ts"
+import { emptyWorkspace } from "../src/server/seed.ts"
 import { MIN, T0, TODAY, exec, withPlanner, ws } from "./helpers.ts"
 
 const titlesOn = (tasks: ReadonlyArray<Task>, day: string | null) =>
@@ -324,3 +325,41 @@ test("SetTimerStart: across midnight, later starts, and the short-run discard", 
       assert.equal(short.createdId, undefined)
     }),
   ))
+
+test("DeleteQuest: saved weekly reviews drop the aim or lean into its heir; dangling ids are tolerated", () =>
+  withPlanner(
+    Effect.gen(function* () {
+      const q = (title: string) => Effect.map(exec({ _tag: "AddQuest", title }), (r) => r.createdId!)
+      const [a, b, c] = [yield* q("A"), yield* q("B"), yield* q("C")]
+      const past = addDays(TODAY, -7)
+      yield* exec({ _tag: "SetWeekReview", weekStart: TODAY, text: "", focusAimIds: [a, b] })
+      yield* exec({ _tag: "SetWeekReview", weekStart: past, text: "ok", focusAimIds: [a, c] })
+
+      yield* exec({ _tag: "DeleteQuest", id: a, moveTo: c })
+      let w = yield* ws
+      assert.deepEqual(w.reviews?.["2026-11-30"]?.focusAimIds, [c, b], "replaced in place")
+      assert.deepEqual(w.reviews?.["2026-11-23"]?.focusAimIds, [c], "deduped")
+
+      yield* exec({ _tag: "DeleteQuest", id: b })
+      w = yield* ws
+      assert.deepEqual(w.reviews?.["2026-11-30"]?.focusAimIds, [c])
+    }),
+  ))
+
+test("SetWeekReview: a saved id whose aim is gone is dropped; a new unknown id is still an error", () => {
+  // As older data can hold: the saved review names an aim that no longer exists.
+  const base = emptyWorkspace()
+  const quest = { id: "qa", title: "A", description: "", color: "#000000", icon: "◆", status: "active" as const, order: 1, createdAt: 0, completedAt: null }
+  const legacy = { ...base, quests: [quest], reviews: { "2026-11-30": { text: "t", focusAimIds: ["ghost", "qa"], updatedAt: 0 } } }
+  return withPlanner(
+    Effect.gen(function* () {
+      const r = yield* Planner.Service.use((p) => p.weekReview(TODAY))
+      assert.deepEqual(r.stats.review?.focusAimIds, ["qa"], "reading drops the dangling id")
+      yield* exec({ _tag: "SetWeekReview", weekStart: TODAY, text: "again", focusAimIds: ["ghost", "qa"] })
+      assert.deepEqual((yield* ws).reviews?.["2026-11-30"]?.focusAimIds, ["qa"], "saving drops it")
+      const err = yield* Effect.flip(exec({ _tag: "SetWeekReview", weekStart: TODAY, text: "", focusAimIds: ["nope"] }))
+      assert.equal(err._tag, "Planner.QuestNotFound")
+    }),
+    legacy,
+  )
+})

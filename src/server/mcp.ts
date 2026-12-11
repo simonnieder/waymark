@@ -780,8 +780,9 @@ export function createMcpServer(context: Context.Context<Services>): McpServer {
         const day = yield* optDay(a.day, today)
         const weekStart = startOfWeek(day)
         const saved = ws.reviews?.[weekStart]
-        const focusAimIds: string[] = []
-        for (const q of a.focusAims ?? saved?.focusAimIds ?? []) {
+        // Saved ids go back as they are (the reducer drops any whose aim is gone); only new input is resolved.
+        const focusAimIds: string[] = a.focusAims ? [] : [...(saved?.focusAimIds ?? [])]
+        for (const q of a.focusAims ?? []) {
           const id = yield* resolveQuest(ws, q)
           if (id) focusAimIds.push(id)
         }

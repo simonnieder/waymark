@@ -214,7 +214,9 @@ export function weekStats(src: ReviewSource, anyDay: string, now: number, today:
   }
   // This week reads live target and goals; a past week keeps what its saved review captured.
   const current = startOfWeek(today) === weekStart
-  const review = src.reviews?.[weekStart] ?? null
+  const saved = src.reviews?.[weekStart] ?? null
+  // Older data may still name a deleted aim: read it as if it weren't there.
+  const review = saved && saved.focusAimIds.some((id) => !questById.has(id)) ? { ...saved, focusAimIds: saved.focusAimIds.filter((id) => questById.has(id)) } : saved
   const kept = current ? null : review
   const goals = kept?.goals ?? liveGoals(src.quests)
   const perAim: ReviewAim[] = [...new Set([...cur.keys(), ...before.keys(), ...Object.keys(goals)])]

@@ -183,3 +183,23 @@ test("MCP set_timer_start moves the running timer's start", () =>
       await client.close()
     }
   }))
+
+test("MCP set_week_review keeps working after a focus aim is deleted", () =>
+  withServer(async (base) => {
+    const client = new Client({ name: "test", version: "0" })
+    await client.connect(new StreamableHTTPClientTransport(new URL(`${base}/mcp`)))
+    try {
+      await client.callTool({ name: "add_quest", arguments: { title: "Gone" } })
+      await client.callTool({ name: "add_quest", arguments: { title: "Kept" } })
+      const saved = await client.callTool({ name: "set_week_review", arguments: { focusAims: ["Gone", "Kept"] } })
+      assert.ok(!saved.isError, JSON.stringify(saved.content))
+      await client.callTool({ name: "delete_quest", arguments: { quest: "Gone" } })
+      const text = await client.callTool({ name: "set_week_review", arguments: { text: "Good week" } })
+      assert.ok(!text.isError, JSON.stringify(text.content))
+      const ws = (await (await fetch(`${base}/api/workspace`)).json()) as Workspace
+      const review = Object.values(ws.reviews ?? {})[0]!
+      assert.deepEqual([review.text, review.focusAimIds], ["Good week", [ws.quests.find((q) => q.title === "Kept")!.id]])
+    } finally {
+      await client.close()
+    }
+  }))

@@ -391,6 +391,10 @@ export function applyCommand(d: Draft, cmd: Command, ctx: Ctx): Result.Result<Cr
         for (const t of d.tasks) if (t.questId === cmd.id) t.questId = moveTo
         for (const e of d.entries) if (e.questId === cmd.id) e.questId = moveTo
         for (const s of d.series) if (s.questId === cmd.id) s.questId = moveTo
+        // Saved weekly reviews lean into the heir instead (once, still at most MAX_FOCUS_AIMS).
+        for (const r of Object.values(d.reviews ?? {}))
+          if (r.focusAimIds.includes(cmd.id))
+            r.focusAimIds = [...new Set(r.focusAimIds.flatMap((id) => (id === cmd.id ? (moveTo ? [moveTo] : []) : [id])))].slice(0, MAX_FOCUS_AIMS)
         d.quests = d.quests.filter((q) => q.id !== cmd.id)
         return undefined
       })
@@ -538,10 +542,13 @@ function setTimerStart(d: Draft, cmd: Cmd<"SetTimerStart">, ctx: Ctx) {
 
 function setWeekReview(d: Draft, cmd: Cmd<"SetWeekReview">, ctx: Ctx) {
   return Result.gen(function* () {
-    const ids = [...new Set(cmd.focusAimIds)]
+    const week = startOfWeek(cmd.weekStart)
+    // An id already saved for this week whose aim is gone (older data) is dropped, not an error.
+    const saved = new Set(d.reviews?.[week]?.focusAimIds ?? [])
+    const known = new Set(d.quests.map((q) => q.id))
+    const ids = [...new Set(cmd.focusAimIds)].filter((id) => known.has(id) || !saved.has(id))
     if (ids.length > MAX_FOCUS_AIMS) return yield* invalid(`Pick at most ${MAX_FOCUS_AIMS} aims for next week`)
     for (const id of ids) yield* findQuest(d, id)
-    const week = startOfWeek(cmd.weekStart)
     if (cmd.text.trim() === "" && ids.length === 0) {
       if (d.reviews) delete d.reviews[week]
       return undefined
