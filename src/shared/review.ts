@@ -1,5 +1,6 @@
 import { addDays, dayStart, label, startOfWeek, weekDays } from "./dates.ts"
 import type { Entry, Quest, Task, Timer, WeekReview } from "./domain.ts"
+import { freeSegments } from "./entries.ts"
 
 /**
  * The weekly review, computed from logged time. Pure and shared: the Review screen and the
@@ -114,14 +115,26 @@ export interface WeekStats {
   readonly review: WeekReview | null
 }
 
-/** Entries plus the running timer, as a block that ends now. */
+/**
+ * Entries plus the running timer, as blocks up to now. Time logged by hand while the timer runs
+ * wins (as when it stops), so the timer only adds the gaps around it and nothing counts twice.
+ * The last block, the one still running, is "__timer__".
+ */
 export function liveEntries(src: Pick<ReviewSource, "entries" | "tasks" | "timer">, now: number): Entry[] {
   const timer = src.timer
   if (!timer || now <= timer.start) return [...src.entries]
   const task = src.tasks.find((t) => t.id === timer.taskId)
+  const gaps = freeSegments(src.entries, timer.start, now)
   return [
     ...src.entries,
-    { id: "__timer__", taskId: timer.taskId, questId: task?.questId ?? null, title: task?.title ?? "Timer", start: timer.start, end: now },
+    ...gaps.map(([start, end], i): Entry => ({
+      id: i === gaps.length - 1 ? "__timer__" : `__timer__${i}`,
+      taskId: timer.taskId,
+      questId: task?.questId ?? null,
+      title: task?.title ?? "Timer",
+      start,
+      end,
+    })),
   ]
 }
 

@@ -1,6 +1,6 @@
 import { addDays, dayStart, startOfWeek, toDay, weekDays } from "../shared/dates.ts"
 import type { Entry, Quest, Task, Workspace } from "../shared/domain.ts"
-import { reviewHeadline, weekStats, type WeekStats } from "../shared/review.ts"
+import { liveEntries, reviewHeadline, weekStats, type WeekStats } from "../shared/review.ts"
 
 /** Read-only views over a Workspace. All pure; `now` drives "today" and the live timer. */
 
@@ -18,28 +18,11 @@ export const backlog = (ws: Workspace): Task[] => ws.tasks.filter((t) => t.day =
 export const overdue = (ws: Workspace, today: string): Task[] =>
   ws.tasks.filter((t) => !t.done && t.day !== null && t.day < today).sort(byDayThenOrder)
 
-/** Logged entries plus the running timer as a live pseudo-entry. */
-function allEntries(ws: Workspace, now: number): Entry[] {
-  if (!ws.timer) return [...ws.entries]
-  const task = ws.tasks.find((t) => t.id === ws.timer!.taskId)
-  return [
-    ...ws.entries,
-    {
-      id: "running",
-      taskId: ws.timer.taskId,
-      questId: task?.questId ?? null,
-      title: task?.title ?? "Timer",
-      start: ws.timer.start,
-      end: Math.max(now, ws.timer.start),
-    },
-  ]
-}
-
 /** Entries overlapping the days [from, to], clipped to that range. */
 export function entriesBetween(ws: Workspace, from: string, to: string, now: number, live = false): Entry[] {
   const a = dayStart(from)
   const b = dayStart(addDays(to, 1))
-  return (live ? allEntries(ws, now) : ws.entries)
+  return (live ? liveEntries(ws, now) : ws.entries)
     .filter((e) => e.end > a && e.start < b)
     .map((e) => ({ ...e, start: Math.max(e.start, a), end: Math.min(e.end, b) }))
     .sort((x, y) => x.start - y.start)
