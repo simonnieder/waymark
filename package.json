@@ -11,7 +11,7 @@
     "mcp": "tsx src/server/mcp-stdio.ts",
     "check": "tsc -p tsconfig.json --noEmit",
     "test": "tsx --test tests/*.test.ts",
-    "test:tear": "tear test tests/planner.tear.ts --runs 200 && tear test tests/recurrence.tear.ts --runs 200",
+    "test:tear": "tear test tests/planner.tear.ts --runs 200 && tear test tests/recurrence.tear.ts --runs 200 && tear test tests/sync.tear.ts --runs 200",
     "import:solidtime": "tsx src/server/import-solidtime.ts"
   },
   "dependencies": {
