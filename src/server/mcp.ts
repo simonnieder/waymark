@@ -3,6 +3,7 @@ import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js"
 import { Cause, type Context, Effect, Exit, Schema } from "effect"
 import { z } from "zod"
 import { addDays, dayStart, isDay, formatDuration, minuteLabel, startOfWeek, timeOfDay, toDay, weekdayIndex } from "../shared/dates.ts"
+import type { Command } from "../shared/commands.ts"
 import type { Entry, Quest, Task, Workspace } from "../shared/domain.ts"
 import { quickAddCommand } from "../shared/quickAdd.ts"
 import { describe as describeRule } from "../shared/recurrence.ts"
@@ -160,7 +161,7 @@ export function createMcpServer(context: Context.Context<Services>): McpServer {
   })
 
   /** Execute a command object, then describe the affected task. */
-  const commandThen = (command: Record<string, unknown>, describe: (ws: Workspace, createdId?: string) => string) =>
+  const commandThen = (command: Command.Encoded, describe: (ws: Workspace, createdId?: string) => string) =>
     Effect.gen(function* () {
       const planner = yield* Planner.Service
       const result = yield* planner.executeUnknown(command)
@@ -401,8 +402,9 @@ export function createMcpServer(context: Context.Context<Services>): McpServer {
     (a) =>
       Effect.gen(function* () {
         const { today, ws } = yield* env
-        const day = a.day ? yield* parseDayInput(a.day, today) : a.day
-        const startMinute = a.start ? yield* parseClock(a.start) : a.start
+        // null clears; an empty string is bad input, not "clear".
+        const day = a.day == null ? a.day : yield* parseDayInput(a.day, today)
+        const startMinute = a.start == null ? a.start : yield* parseClock(a.start)
         const questId = yield* resolveQuest(ws, a.quest)
         return yield* commandThen(
           { _tag: "UpdateTask", id: a.id, title: a.title, notes: a.notes, questId, day, startMinute, durationMinutes: a.durationMinutes, applyToSeries: a.applyToSeries },

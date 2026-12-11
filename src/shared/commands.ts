@@ -182,6 +182,10 @@ export const Command = Schema.Union([
   Undo,
 ])
 export type Command = typeof Command.Type
+/** A command as JSON on the wire, before decoding. MCP builds these, so the compiler checks every field. */
+export declare namespace Command {
+  type Encoded = typeof Command.Encoded
+}
 
 /** Body of POST /api/commands → { ok: true, revision, createdId? } | { ok: false, error } */
 export type CommandResult =
