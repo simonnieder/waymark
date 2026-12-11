@@ -51,7 +51,8 @@ export function applyOptimistic(ws: Workspace, cmd: Command, key: number): Works
         notes: cmd.notes ?? "",
         questId: cmd.questId ?? null,
         day,
-        startMinute: cmd.startMinute ?? null,
+        // A backlog task has no time of day (the server drops it too).
+        startMinute: day ? (cmd.startMinute ?? null) : null,
         durationMinutes: cmd.durationMinutes ?? null,
         done: false,
         doneAt: null,
@@ -73,6 +74,7 @@ export function applyOptimistic(ws: Workspace, cmd: Command, key: number): Works
         }
         if (cmd.startMinute !== undefined) n.startMinute = cmd.startMinute
         if (cmd.durationMinutes !== undefined) n.durationMinutes = cmd.durationMinutes
+        if (n.day === null) n.startMinute = null
         return n
       })
     case "SetTaskDone":
