@@ -2,7 +2,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js"
 import { Cause, type Context, Effect, Exit, Schema } from "effect"
 import { z } from "zod"
-import { addDays, dayStart, formatDuration, minuteLabel, startOfWeek, timeOfDay, toDay, weekdayIndex } from "../shared/dates.ts"
+import { addDays, dayStart, isDay, formatDuration, minuteLabel, startOfWeek, timeOfDay, toDay, weekdayIndex } from "../shared/dates.ts"
 import type { Entry, Quest, Task, Workspace } from "../shared/domain.ts"
 import { quickAddCommand } from "../shared/quickAdd.ts"
 import { describe as describeRule } from "../shared/recurrence.ts"
@@ -40,7 +40,8 @@ export function parseDayInput(input: string, today: string): Effect.Effect<strin
   if (s === "today") return Effect.succeed(today)
   if (s === "tomorrow") return Effect.succeed(addDays(today, 1))
   if (s === "yesterday") return Effect.succeed(addDays(today, -1))
-  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return Effect.succeed(s)
+  if (isDay(s)) return Effect.succeed(s)
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return Effect.fail(new InputError({ message: `"${input}" is not a calendar day` }))
   const wd = WEEKDAYS.findIndex((w) => w.startsWith(s.slice(0, 3)) && w.startsWith(s))
   if (wd !== -1 && s.length >= 3) return Effect.succeed(addDays(today, (wd - weekdayIndex(today) + 7) % 7))
   return Effect.fail(new InputError({ message: `Unrecognized day "${input}" (use today, tomorrow, a weekday or YYYY-MM-DD)` }))

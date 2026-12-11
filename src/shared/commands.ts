@@ -1,5 +1,5 @@
 import { Schema } from "effect"
-import { Day, Id, RecurrenceRule, Settings } from "./domain.ts"
+import { DayInput as Day, Id, RecurrenceRule, Settings } from "./domain.ts"
 
 /**
  * Every change to the workspace is a Command. The HTTP API (POST /api/commands)
@@ -52,6 +52,7 @@ export const DeleteTask = Schema.TaggedStruct("DeleteTask", {
 export const RecurrenceRuleInput = Schema.Struct({
   ...RecurrenceRule.fields,
   start: Schema.optional(Day),
+  until: Schema.optional(Schema.NullOr(Day)),
 })
 
 export const SetRecurrence = Schema.TaggedStruct("SetRecurrence", {

@@ -11,6 +11,11 @@ export function parseDay(day: string): Date {
   return new Date(y, m - 1, d)
 }
 
+/** A real local calendar day in YYYY-MM-DD form: "2026-02-30" and "2026-13-01" are not. The one such check. */
+export function isDay(s: string): boolean {
+  return /^\d{4}-\d{2}-\d{2}$/.test(s) && toDay(parseDay(s)) === s
+}
+
 export function addDays(day: string, n: number): string {
   const d = parseDay(day)
   d.setDate(d.getDate() + n)

@@ -5,6 +5,7 @@ import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/
 import { Cause, type Context, Effect, Exit, Fiber, Stream } from "effect"
 import type { CommandResult } from "../shared/commands.ts"
 import type { Workspace } from "../shared/domain.ts"
+import { isDay } from "../shared/dates.ts"
 import { wireTag } from "./errors.ts"
 import { createMcpServer, type Services } from "./mcp.ts"
 import { Planner } from "./planner.ts"
@@ -23,7 +24,6 @@ export interface HttpOptions {
   readonly staticDir?: string
 }
 
-const DAY = /^\d{4}-\d{2}-\d{2}$/
 const HEARTBEAT = "25 seconds"
 const MAX_BODY = 16_000_000 // room for a bulk ImportEntries
 
@@ -76,8 +76,8 @@ export function makeRequestHandler(context: Context.Context<Services>, options: 
   async function workspace(url: URL, res: ServerResponse) {
     const from = url.searchParams.get("from")
     const to = url.searchParams.get("to")
-    if ((from && !DAY.test(from)) || (to && !DAY.test(to)) || (!from !== !to))
-      return fail(res, 400, "InvalidQuery", "from and to must both be YYYY-MM-DD")
+    if ((from && !isDay(from)) || (to && !isDay(to)) || (!from !== !to))
+      return fail(res, 400, "InvalidQuery", "from and to must both be calendar days, YYYY-MM-DD")
     const exit = await runExit(Planner.Service.use((p) => p.materialize(from ?? undefined, to ?? undefined)))
     if (Exit.isSuccess(exit)) return sendJson(res, 200, exit.value)
     return fail(res, 500, "StorageError", Cause.pretty(exit.cause))

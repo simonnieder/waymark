@@ -1,4 +1,5 @@
 import { Schema } from "effect"
+import { isDay } from "./dates.ts"
 
 /**
  * Waymark domain. One user, one workspace.
@@ -14,6 +15,15 @@ export const Day = Schema.String.pipe(Schema.check(Schema.isPattern(/^\d{4}-\d{2
   description: "A local calendar date, YYYY-MM-DD",
 })
 export type Day = typeof Day.Type
+
+/**
+ * A day arriving as input (commands, HTTP queries, MCP): it must be a real calendar day.
+ * Stored workspaces keep decoding with the looser `Day`, so a file that already holds an
+ * impossible date still loads.
+ */
+export const DayInput = Schema.String.pipe(
+  Schema.check(Schema.makeFilter((s: string) => isDay(s) || `"${s}" is not a calendar day (YYYY-MM-DD)`)),
+).annotate({ description: "A local calendar date, YYYY-MM-DD" })
 
 export const Id = Schema.String.annotate({ description: "Opaque id" })
 

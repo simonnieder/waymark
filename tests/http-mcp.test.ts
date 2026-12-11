@@ -203,3 +203,23 @@ test("MCP set_week_review keeps working after a focus aim is deleted", () =>
       await client.close()
     }
   }))
+
+test("impossible dates are refused by commands, the HTTP query and MCP alike", () =>
+  withServer(async (base) => {
+    const bad = await post(base, { _tag: "AddTask", title: "x", day: "2026-02-30" })
+    assert.deepEqual([bad.status, bad.json.error._tag], [400, "DecodeError"])
+    assert.match(bad.json.error.message, /not a calendar day/)
+    assert.equal((await post(base, { _tag: "SetReflection", day: "2026-13-01", text: "x" })).status, 400)
+    assert.equal((await post(base, { _tag: "AddTask", title: "ok", day: "2028-02-29" })).status, 200)
+    assert.equal((await fetch(`${base}/api/workspace?from=2026-02-30&to=2026-03-07`)).status, 400)
+
+    const client = new Client({ name: "test", version: "0" })
+    await client.connect(new StreamableHTTPClientTransport(new URL(`${base}/mcp`)))
+    try {
+      const r = await client.callTool({ name: "add_task", arguments: { title: "x", day: "2026-02-31" } })
+      assert.equal(r.isError, true)
+      assert.match((r.content as Array<{ text: string }>)[0].text, /not a calendar day/)
+    } finally {
+      await client.close()
+    }
+  }))

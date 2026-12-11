@@ -1,10 +1,11 @@
 import assert from "node:assert/strict"
-import { mkdtemp, readdir, readFile } from "node:fs/promises"
+import { mkdtemp, readdir, readFile, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { test } from "node:test"
 import { Effect, Layer } from "effect"
 import { Planner } from "../src/server/planner.ts"
+import { emptyWorkspace } from "../src/server/seed.ts"
 import { WorkspaceStore } from "../src/server/store.ts"
 
 test("first run seeds a demo workspace, persists atomically, and reloads it", async () => {
@@ -33,4 +34,14 @@ test("first run seeds a demo workspace, persists atomically, and reloads it", as
   const err = await Effect.runPromise(Effect.flip(Effect.provide(WorkspaceStore.Service.use((s) => s.load), WorkspaceStore.layerFile(path))))
   assert.equal(err._tag, "WorkspaceStore.StorageError")
   assert.match(await readFile(path, "utf8"), /version/)
+})
+
+test("a stored workspace holding an impossible date still loads (only input is strict)", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "waymark-day-"))
+  const path = join(dir, "workspace.json")
+  const ws = emptyWorkspace()
+  const task = { id: "t", title: "odd", notes: "", questId: null, day: "2026-02-30", startMinute: null, durationMinutes: null, done: false, doneAt: null, order: 1, createdAt: 0, seriesId: null }
+  await writeFile(path, JSON.stringify({ ...ws, tasks: [task], reflections: { "2026-02-31": "hm" } }))
+  const loaded = await Effect.runPromise(WorkspaceStore.Service.use((s) => s.load).pipe(Effect.provide(WorkspaceStore.layerFile(path))))
+  assert.equal(loaded?.tasks[0].day, "2026-02-30")
 })
