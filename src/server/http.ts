@@ -2,7 +2,7 @@ import { createReadStream, existsSync, statSync } from "node:fs"
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http"
 import { extname, join, normalize, resolve, sep } from "node:path"
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js"
-import { Cause, type Context, Effect, Exit, Fiber, PubSub } from "effect"
+import { Cause, type Context, Effect, Exit, Fiber, Stream } from "effect"
 import type { CommandResult } from "../shared/commands.ts"
 import type { Workspace } from "../shared/domain.ts"
 import { createMcpServer, type Services } from "./mcp.ts"
@@ -23,7 +23,7 @@ export interface HttpOptions {
 }
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/
-const HEARTBEAT_MS = 25_000
+const HEARTBEAT = "25 seconds"
 const MAX_BODY = 16_000_000 // room for a bulk ImportEntries
 
 const MIME: Record<string, string> = {
@@ -104,21 +104,19 @@ export function makeRequestHandler(context: Context.Context<Services>, options: 
       "x-accel-buffering": "no",
     })
     res.write("retry: 2000\n\n")
+    const write = (chunk: string) => Effect.sync(() => void res.write(chunk))
     const fiber = runFork(
       Effect.scoped(
         Effect.gen(function* () {
+          yield* write("event: ping\ndata: \n\n").pipe(Effect.delay(HEARTBEAT), Effect.forever, Effect.forkScoped)
           const planner = yield* Planner.Service
           const sub = yield* planner.changes // subscribe first, so nothing slips between snapshot and stream
-          res.write(sseEvent(yield* planner.workspace))
-          while (true) res.write(sseEvent(yield* PubSub.take(sub)))
+          yield* write(sseEvent(yield* planner.workspace))
+          return yield* Stream.fromSubscription(sub).pipe(Stream.runForEach((ws) => write(sseEvent(ws))))
         }),
       ),
     )
-    const heartbeat = setInterval(() => res.write("event: ping\ndata: \n\n"), HEARTBEAT_MS)
-    req.on("close", () => {
-      clearInterval(heartbeat)
-      Effect.runFork(Fiber.interrupt(fiber))
-    })
+    req.on("close", () => Effect.runFork(Fiber.interrupt(fiber)))
   }
 
   async function mcp(req: IncomingMessage, res: ServerResponse) {
