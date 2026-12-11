@@ -98,7 +98,7 @@ export const makePlanner = (options: PlannerOptions = {}) =>
           }
           const ctx = yield* ctxNow
           const draft = cloneDraft(state.ws)
-          const createdId = yield* applyCommand(draft, command, ctx)
+          const createdId = yield* Effect.fromResult(applyCommand(draft, command, ctx))
           const [from, to] = defaultWindow(ctx.today)
           materialize(draft, from, to, ctx)
           rollover(draft, ctx)

@@ -1,4 +1,4 @@
-import { Effect, type Types } from "effect"
+import { Result, type Types } from "effect"
 import type { Command } from "../shared/commands.ts"
 import { addDays, startOfWeek, toDay } from "../shared/dates.ts"
 import type { Entry, Quest, RecurrenceRule, Task, Workspace } from "../shared/domain.ts"
@@ -65,24 +65,24 @@ const nextQuestColor = (d: Draft) => {
 
 const findTask = (d: Draft, id: string) => {
   const t = d.tasks.find((x) => x.id === id)
-  return t ? Effect.succeed(t) : Effect.fail(TaskNotFound.of(id))
+  return t ? Result.succeed(t) : Result.fail(TaskNotFound.of(id))
 }
 
 const findQuest = (d: Draft, id: string) => {
   const q = d.quests.find((x) => x.id === id)
-  return q ? Effect.succeed(q) : Effect.fail(QuestNotFound.of(id))
+  return q ? Result.succeed(q) : Result.fail(QuestNotFound.of(id))
 }
 
 const findEntry = (d: Draft, id: string) => {
   const e = d.entries.find((x) => x.id === id)
-  return e ? Effect.succeed(e) : Effect.fail(EntryNotFound.of(id))
+  return e ? Result.succeed(e) : Result.fail(EntryNotFound.of(id))
 }
 
 /** Validate an optional/nullable quest reference; returns the normalized value. */
 const checkQuestRef = (d: Draft, questId: string | null | undefined) =>
-  questId ? Effect.as(findQuest(d, questId), questId) : Effect.succeed(questId)
+  questId ? Result.map(findQuest(d, questId), () => questId) : Result.succeed(questId)
 
-const invalid = (message: string) => Effect.fail(new InvalidCommand({ message }))
+const invalid = (message: string) => Result.fail(new InvalidCommand({ message }))
 
 // ---------------------------------------------------------------------------
 // Ordering
@@ -99,11 +99,11 @@ export function placeOrder(
   d: Draft,
   day: string | null,
   opts: { beforeId?: string | null; position: "top" | "bottom"; excludeId?: string },
-): Effect.Effect<number, InvalidCommand | TaskNotFound> {
-  return Effect.gen(function* () {
+): Result.Result<number, InvalidCommand | TaskNotFound> {
+  return Result.gen(function* () {
     const list = listOf(d, day, opts.excludeId) as Array<DTask>
     if (opts.beforeId) {
-      if (!d.tasks.some((t) => t.id === opts.beforeId)) return yield* Effect.fail(TaskNotFound.of(opts.beforeId))
+      if (!d.tasks.some((t) => t.id === opts.beforeId)) return yield* Result.fail(TaskNotFound.of(opts.beforeId))
       let idx = list.findIndex((t) => t.id === opts.beforeId)
       if (idx === -1) return yield* invalid(`beforeId "${opts.beforeId}" is not in the list for ${day ?? "the backlog"}`)
       const prev = list[idx - 1]
@@ -128,27 +128,27 @@ const checkMinutes = (startMinute: number | null | undefined, durationMinutes: n
     return invalid("startMinute must be between 0 and 1439")
   if (durationMinutes != null && (!Number.isFinite(durationMinutes) || durationMinutes <= 0 || durationMinutes > 1440))
     return invalid("durationMinutes must be between 1 and 1440")
-  return Effect.void
+  return Result.succeed(undefined)
 }
 
 const checkTitle = (title: string | undefined, what: string) =>
-  title !== undefined && title.trim() === "" ? invalid(`${what} title must not be empty`) : Effect.void
+  title !== undefined && title.trim() === "" ? invalid(`${what} title must not be empty`) : Result.succeed(undefined)
 
 const checkRange = (start: number, end: number, now: number) => {
-  if (!Number.isFinite(start) || !Number.isFinite(end)) return Effect.fail(new InvalidTime({ message: "Times must be numbers (epoch ms)" }))
-  if (end <= start) return Effect.fail(new InvalidTime({ message: "End must be after start" }))
-  if (end > now) return Effect.fail(new InvalidTime({ message: "End must not be in the future" }))
-  return Effect.void
+  if (!Number.isFinite(start) || !Number.isFinite(end)) return Result.fail(new InvalidTime({ message: "Times must be numbers (epoch ms)" }))
+  if (end <= start) return Result.fail(new InvalidTime({ message: "End must be after start" }))
+  if (end > now) return Result.fail(new InvalidTime({ message: "End must not be in the future" }))
+  return Result.succeed(undefined)
 }
 
-function normalizeRule(rule: RecurrenceRule): Effect.Effect<Types.DeepMutable<RecurrenceRule>, InvalidCommand> {
+function normalizeRule(rule: RecurrenceRule): Result.Result<Types.DeepMutable<RecurrenceRule>, InvalidCommand> {
   const interval = Math.floor(rule.interval)
   if (!Number.isFinite(interval) || interval < 1) return invalid("interval must be at least 1")
   if (rule.weekdays?.some((w) => !Number.isInteger(w) || w < 0 || w > 6))
     return invalid("weekdays must be integers 0 (Monday) … 6 (Sunday)")
   if (rule.until && rule.until < rule.start) return invalid("until must not be before start")
   const { weekdays, ...rest } = rule
-  return Effect.succeed({
+  return Result.succeed({
     ...rest,
     interval,
     ...(rule.freq === "weekly" && weekdays?.length ? { weekdays: [...new Set(weekdays)].sort() } : {}),
@@ -187,7 +187,7 @@ function stopAndLog(d: Draft, ctx: Ctx): string | undefined {
 
 const checkFree = (d: Draft, start: number, end: number, except?: string) => {
   const hit = findOverlap(d.entries, start, end, except)
-  return hit ? Effect.fail(new InvalidTime({ message: overlapMessage(hit) })) : Effect.void
+  return hit ? Result.fail(new InvalidTime({ message: overlapMessage(hit) })) : Result.succeed(undefined)
 }
 
 /** Remove tasks, detaching their entries (keeping the title) and stopping a timer on them. */
@@ -298,20 +298,20 @@ export function rollover(d: Draft, ctx: Ctx): number {
 // The reducer
 
 type Cmd<T extends Command["_tag"]> = Extract<Command, { _tag: T }>
-type Result = string | undefined
+type CreatedId = string | undefined
 
 /**
  * Apply `cmd` to `d` in place. Succeeds with the id of anything it created
  * (task, quest, entry, series). `Undo` is handled by the Planner, not here.
  */
-export function applyCommand(d: Draft, cmd: Command, ctx: Ctx): Effect.Effect<Result, DomainError> {
+export function applyCommand(d: Draft, cmd: Command, ctx: Ctx): Result.Result<CreatedId, DomainError> {
   switch (cmd._tag) {
     case "AddTask":
       return addTask(d, cmd, ctx)
     case "UpdateTask":
       return updateTask(d, cmd, ctx)
     case "SetTaskDone":
-      return Effect.gen(function* () {
+      return Result.gen(function* () {
         const t = yield* findTask(d, cmd.id)
         if (cmd.done && d.timer?.taskId === t.id) stopAndLog(d, ctx)
         if (t.done !== cmd.done) {
@@ -321,7 +321,7 @@ export function applyCommand(d: Draft, cmd: Command, ctx: Ctx): Effect.Effect<Re
         return undefined
       })
     case "MoveTask":
-      return Effect.gen(function* () {
+      return Result.gen(function* () {
         const t = yield* findTask(d, cmd.id)
         const order = yield* placeOrder(d, cmd.day, { beforeId: cmd.beforeId, position: "bottom", excludeId: t.id })
         skipDay(d, t, cmd.day)
@@ -335,7 +335,7 @@ export function applyCommand(d: Draft, cmd: Command, ctx: Ctx): Effect.Effect<Re
     case "SetRecurrence":
       return setRecurrence(d, cmd, ctx)
     case "AddQuest":
-      return Effect.gen(function* () {
+      return Result.gen(function* () {
         yield* checkTitle(cmd.title, "Quest")
         const q: Quest = {
           id: ctx.newId(),
@@ -352,7 +352,7 @@ export function applyCommand(d: Draft, cmd: Command, ctx: Ctx): Effect.Effect<Re
         return q.id
       })
     case "UpdateQuest":
-      return Effect.gen(function* () {
+      return Result.gen(function* () {
         const q = yield* findQuest(d, cmd.id)
         yield* checkTitle(cmd.title, "Quest")
         if (cmd.title !== undefined) q.title = cmd.title.trim()
@@ -373,7 +373,7 @@ export function applyCommand(d: Draft, cmd: Command, ctx: Ctx): Effect.Effect<Re
         return undefined
       })
     case "ReorderQuests":
-      return Effect.gen(function* () {
+      return Result.gen(function* () {
         for (const id of cmd.ids) yield* findQuest(d, id)
         const rank = new Map(cmd.ids.map((id, i) => [id, i]))
         const sorted = [...d.quests].sort(
@@ -383,7 +383,7 @@ export function applyCommand(d: Draft, cmd: Command, ctx: Ctx): Effect.Effect<Re
         return undefined
       })
     case "DeleteQuest":
-      return Effect.gen(function* () {
+      return Result.gen(function* () {
         yield* findQuest(d, cmd.id)
         const moveTo = cmd.moveTo ?? null
         if (moveTo === cmd.id) return yield* invalid("moveTo must be a different quest")
@@ -395,7 +395,7 @@ export function applyCommand(d: Draft, cmd: Command, ctx: Ctx): Effect.Effect<Re
         return undefined
       })
     case "StartTimer":
-      return Effect.gen(function* () {
+      return Result.gen(function* () {
         const t = yield* findTask(d, cmd.taskId)
         if (d.timer?.taskId === t.id) return undefined
         stopAndLog(d, ctx)
@@ -405,9 +405,9 @@ export function applyCommand(d: Draft, cmd: Command, ctx: Ctx): Effect.Effect<Re
         return undefined
       })
     case "StopTimer":
-      return d.timer ? Effect.sync(() => stopAndLog(d, ctx)) : Effect.fail(NoTimerRunning.make())
+      return d.timer ? Result.succeed(stopAndLog(d, ctx)) : Result.fail(NoTimerRunning.make())
     case "LogTime":
-      return Effect.gen(function* () {
+      return Result.gen(function* () {
         yield* checkRange(cmd.start, cmd.end, ctx.now)
         yield* checkFree(d, cmd.start, cmd.end)
         const task = cmd.taskId ? yield* findTask(d, cmd.taskId) : undefined
@@ -424,7 +424,7 @@ export function applyCommand(d: Draft, cmd: Command, ctx: Ctx): Effect.Effect<Re
         return entry.id
       })
     case "UpdateEntry":
-      return Effect.gen(function* () {
+      return Result.gen(function* () {
         const e = yield* findEntry(d, cmd.id)
         const start = cmd.start ?? e.start
         const end = cmd.end ?? e.end
@@ -445,13 +445,13 @@ export function applyCommand(d: Draft, cmd: Command, ctx: Ctx): Effect.Effect<Re
         return undefined
       })
     case "DeleteEntry":
-      return Effect.gen(function* () {
+      return Result.gen(function* () {
         yield* findEntry(d, cmd.id)
         d.entries = d.entries.filter((e) => e.id !== cmd.id)
         return undefined
       })
     case "ImportEntries":
-      return Effect.gen(function* () {
+      return Result.gen(function* () {
         const source = cmd.source.trim()
         if (!source) return yield* invalid("source is required")
         const plan = planImport(d, source, cmd.quests, cmd.entries, ctx.now)
@@ -485,15 +485,13 @@ export function applyCommand(d: Draft, cmd: Command, ctx: Ctx): Effect.Effect<Re
         return undefined
       })
     case "SetReflection":
-      return Effect.sync(() => {
-        if (cmd.text.trim() === "") delete d.reflections[cmd.day]
-        else d.reflections[cmd.day] = cmd.text
-        return undefined
-      })
+      if (cmd.text.trim() === "") delete d.reflections[cmd.day]
+      else d.reflections[cmd.day] = cmd.text
+      return Result.succeed(undefined)
     case "SetWeekReview":
       return setWeekReview(d, cmd, ctx)
     case "UpdateSettings":
-      return Effect.gen(function* () {
+      return Result.gen(function* () {
         const p = cmd.patch
         if (p.weeklyTargetHours !== undefined && !(p.weeklyTargetHours >= 0 && p.weeklyTargetHours <= 168))
           return yield* invalid("weeklyTargetHours must be between 0 and 168")
@@ -509,7 +507,7 @@ export function applyCommand(d: Draft, cmd: Command, ctx: Ctx): Effect.Effect<Re
 }
 
 function setWeekReview(d: Draft, cmd: Cmd<"SetWeekReview">, ctx: Ctx) {
-  return Effect.gen(function* () {
+  return Result.gen(function* () {
     const ids = [...new Set(cmd.focusAimIds)]
     if (ids.length > MAX_FOCUS_AIMS) return yield* invalid(`Pick at most ${MAX_FOCUS_AIMS} aims for next week`)
     for (const id of ids) yield* findQuest(d, id)
@@ -541,7 +539,7 @@ function refreshThisWeek(d: Draft, ctx: Ctx) {
 }
 
 function addTask(d: Draft, cmd: Cmd<"AddTask">, ctx: Ctx) {
-  return Effect.gen(function* () {
+  return Result.gen(function* () {
     yield* checkTitle(cmd.title, "Task")
     yield* checkMinutes(cmd.startMinute, cmd.durationMinutes)
     const questId = yield* checkQuestRef(d, cmd.questId)
@@ -569,7 +567,7 @@ function addTask(d: Draft, cmd: Cmd<"AddTask">, ctx: Ctx) {
 }
 
 function updateTask(d: Draft, cmd: Cmd<"UpdateTask">, ctx: Ctx) {
-  return Effect.gen(function* () {
+  return Result.gen(function* () {
     const t = yield* findTask(d, cmd.id)
     yield* checkTitle(cmd.title, "Task")
     yield* checkMinutes(cmd.startMinute, cmd.durationMinutes)
@@ -608,7 +606,7 @@ function updateTask(d: Draft, cmd: Cmd<"UpdateTask">, ctx: Ctx) {
 }
 
 function deleteTask(d: Draft, cmd: Cmd<"DeleteTask">, ctx: Ctx) {
-  return Effect.gen(function* () {
+  return Result.gen(function* () {
     const t = yield* findTask(d, cmd.id)
     const series = t.seriesId ? d.series.find((s) => s.id === t.seriesId) : undefined
     const scope = series && t.day ? (cmd.scope ?? "this") : "this"
@@ -635,7 +633,7 @@ function deleteTask(d: Draft, cmd: Cmd<"DeleteTask">, ctx: Ctx) {
 }
 
 function setRecurrence(d: Draft, cmd: Cmd<"SetRecurrence">, ctx: Ctx) {
-  return Effect.gen(function* () {
+  return Result.gen(function* () {
     const t = yield* findTask(d, cmd.taskId)
     const existing = t.seriesId ? d.series.find((s) => s.id === t.seriesId) : undefined
 

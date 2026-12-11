@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { Effect } from "effect"
+import { Result } from "effect"
 import type { Task } from "../src/shared/domain.ts"
 import { cloneDraft, placeOrder } from "../src/server/reducer.ts"
 import { emptyWorkspace } from "../src/server/seed.ts"
@@ -29,7 +29,7 @@ const ids = (tasks: readonly Task[], day: string | null = DAY) => sortedDay(task
 /** Where the server's reducer puts `id` when moved before `beforeId` (null: bottom). */
 function serverMove(tasks: Task[], id: string, beforeId: string | null): string[] {
   const d = cloneDraft({ ...emptyWorkspace(), tasks })
-  const order = Effect.runSync(placeOrder(d, DAY, { beforeId, position: "bottom", excludeId: id }))
+  const order = Result.getOrThrow(placeOrder(d, DAY, { beforeId, position: "bottom", excludeId: id }))
   const t = d.tasks.find((x) => x.id === id)!
   t.day = DAY
   t.order = order

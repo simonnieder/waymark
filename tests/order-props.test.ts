@@ -1,5 +1,5 @@
 import assert from "node:assert/strict"
-import { Effect } from "effect"
+import { Result } from "effect"
 import { gen, property } from "@anomaly/tear/pbt"
 import { propTest } from "@anomaly/tear/pbt/node"
 import type { Task } from "../src/shared/domain.ts"
@@ -43,7 +43,7 @@ const ids = (ts: readonly Task[], day: string | null) => sortedDay(ts, day).map(
 
 function serverMove(ts: Task[], id: string, day: string | null, beforeId: string | null): Task[] {
   const d = cloneDraft({ ...emptyWorkspace(), tasks: ts })
-  Effect.runSync(applyCommand(d, { _tag: "MoveTask", id, day, beforeId }, makeCtx(T0, () => "x")))
+  Result.getOrThrow(applyCommand(d, { _tag: "MoveTask", id, day, beforeId }, makeCtx(T0, () => "x")))
   return d.tasks as Task[]
 }
 

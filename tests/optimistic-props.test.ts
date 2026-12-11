@@ -1,5 +1,5 @@
 import assert from "node:assert/strict"
-import { Effect, Exit } from "effect"
+import { Result } from "effect"
 import { gen, property } from "@anomaly/tear/pbt"
 import { propTest } from "@anomaly/tear/pbt/node"
 import type { Command } from "../src/shared/commands.ts"
@@ -90,9 +90,9 @@ propTest(
   property(workspace, command, (ws, c, cx) => {
     const cmd = toCommand(ws, c)
     const d = cloneDraft(ws)
-    const exit = Effect.runSyncExit(applyCommand(d, cmd, makeCtx(T0, () => "new-id")))
-    cx.collect(`${cmd._tag} ${Exit.isSuccess(exit) ? "ok" : "rejected"}`)
-    if (!Exit.isSuccess(exit)) return
+    const result = (applyCommand(d, cmd, makeCtx(T0, () => "new-id")))
+    cx.collect(`${cmd._tag} ${Result.isSuccess(result) ? "ok" : "rejected"}`)
+    if (!Result.isSuccess(result)) return
     const client = applyOptimistic(ws, cmd, 1)
     assert.deepEqual(view({ ...client, tasks: client.tasks.map((t) => (t.id.startsWith("pending-") ? { ...t, title: "new" } : t)) }), view(d as Workspace), "client-matches-server")
   })
