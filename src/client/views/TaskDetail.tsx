@@ -506,6 +506,17 @@ function TimeHistory({ ws, task: t, entries, today, running }: { ws: Workspace; 
           {shown.map((e) => {
             const live = e.id === "__timer__"
             const day = toDay(new Date(e.start))
+            if (live)
+              return (
+                <div key={e.id} className="td-entry live">
+                  <span className="te-d">{day === today ? "Today" : shortDate(day)}</span>
+                  <span className="te-r num">
+                    <TimerStart start={e.start} clock24={clock24} />–now
+                  </span>
+                  <span className="pulse" />
+                  <span className="te-m num">{dur(e.end - e.start)}</span>
+                </div>
+              )
             return (
               <button
                 key={e.id}

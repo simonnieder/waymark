@@ -39,20 +39,32 @@ export interface ViewState {
   cal: CalPop | null
   /** Aim filter for the day view: null = all, "" = tasks without an aim, else a quest id. */
   aimFilter: string | null
-  /** Day calendar zoom: an index into CAL_ZOOMS. */
+  /** Day calendar zoom: an index into CAL_ZOOMS, or -1 to fit the day's logged stretch (the default). */
   calZoom: number
 }
 
 /** Pixels per hour for each calendar zoom step. */
 export const CAL_ZOOMS = [32, 48, 72, 108, 160, 240]
-const ZOOM_KEY = "waymark-cal-zoom"
+export const CAL_FIT = -1
+const ZOOM_KEY = "waymark-cal-zoom-v2"
 function savedZoom(): number {
   try {
-    const v = Number(localStorage.getItem(ZOOM_KEY))
-    return Number.isInteger(v) && v >= 0 && v < CAL_ZOOMS.length && localStorage.getItem(ZOOM_KEY) !== null ? v : 1
+    const raw = localStorage.getItem(ZOOM_KEY)
+    const v = Number(raw)
+    return raw !== null && Number.isInteger(v) && v >= CAL_FIT && v < CAL_ZOOMS.length ? v : CAL_FIT
   } catch {
-    return 1
+    return CAL_FIT
   }
+}
+
+/** Pixels per hour the fitted calendar last used, so −/+ step on from what is on screen. */
+let fittedHour = CAL_ZOOMS[1]
+export const noteFittedHour = (px: number) => void (fittedHour = px)
+
+function saveZoom(calZoom: number) {
+  try {
+    localStorage.setItem(ZOOM_KEY, String(calZoom))
+  } catch {}
 }
 
 const FILTER_KEY = "waymark-aim-filter"
@@ -83,15 +95,23 @@ export const view = createStore<ViewState>({
   calZoom: savedZoom(),
 })
 
-/** Zoom the day calendar in (+1) or out (-1). */
+/** Zoom the day calendar in (+1) or out (-1); from the fitted zoom, step past what is on screen. */
 export function zoomCalendar(dir: number) {
   view.set((s) => {
-    const calZoom = Math.max(0, Math.min(CAL_ZOOMS.length - 1, s.calZoom + dir))
-    try {
-      localStorage.setItem(ZOOM_KEY, String(calZoom))
-    } catch {}
+    let calZoom: number
+    if (s.calZoom === CAL_FIT) {
+      const i = dir > 0 ? CAL_ZOOMS.findIndex((px) => px > fittedHour + 1) : CAL_ZOOMS.findLastIndex((px) => px < fittedHour - 1)
+      calZoom = i === -1 ? (dir > 0 ? CAL_ZOOMS.length - 1 : 0) : i
+    } else calZoom = Math.max(0, Math.min(CAL_ZOOMS.length - 1, s.calZoom + dir))
+    saveZoom(calZoom)
     return calZoom === s.calZoom ? s : { ...s, calZoom, cal: null }
   })
+}
+
+/** Back to the fitted zoom: the scale follows how much of the day is logged. */
+export function fitCalendar() {
+  saveZoom(CAL_FIT)
+  view.set((s) => (s.calZoom === CAL_FIT ? s : { ...s, calZoom: CAL_FIT, cal: null }))
 }
 
 export function setAimFilter(aimFilter: string | null) {

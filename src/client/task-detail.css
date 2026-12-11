@@ -184,3 +184,4 @@
   :root.detail-open .now .nl { flex-basis: 100%; }
   :root.detail-open .now .nclock { flex: 1; }
 }
+div.td-entry { cursor: default; }

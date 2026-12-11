@@ -2,13 +2,14 @@ import { type CSSProperties, type PointerEvent as ReactPointerEvent, useLayoutEf
 import { addDays, dayStart, formatDuration, minuteLabel } from "../../shared/dates.ts"
 import { dur, shortDate } from "../lib/format.ts"
 import type { Entry, Workspace } from "../../shared/domain.ts"
-import { isPendingId } from "../api.ts"
+import { isPendingId, send } from "../api.ts"
 import { updateEntry } from "../lib/actions.ts"
 import { entriesOnDay, type QuestMap } from "../lib/derive.ts"
 import { gapAround } from "../../shared/entries.ts"
 import { PhoneTools } from "../components/PhoneTools.tsx"
-import { CAL_ZOOMS, patchView, useView, zoomCalendar } from "../state.ts"
+import { CAL_FIT, CAL_ZOOMS, fitCalendar, noteFittedHour, patchView, useView, zoomCalendar } from "../state.ts"
 import { startHold } from "../lib/hold.ts"
+import { openDetail } from "../lib/detail.ts"
 import { ledClockText } from "../lib/dotmatrix.ts"
 
 /**
@@ -25,6 +26,11 @@ import { ledClockText } from "../lib/dotmatrix.ts"
 export const CAL_HOLD_MS = 400
 
 const FIRST_HOUR = 6
+/** Fitted zoom: today shows the last 4 hours up to now; another day its first 6 logged hours. */
+const FIT_TODAY_MIN = 240
+const FIT_PAST_MIN = 360
+/** Today's grid ends this far past now: nothing later can be logged. */
+const FUTURE_MIN = 20
 const TIMER_ID = "__timer__"
 const DRAFT_ID = "__draft__"
 
@@ -45,6 +51,8 @@ interface Item {
   live: boolean
   quiet: boolean
   editable: boolean
+  /** The running timer's block, when its start lies on this day: its top edge moves the start. */
+  startEditable: boolean
   dim: boolean
 }
 
@@ -56,10 +64,7 @@ type Drag = (
 
 export function DayCalendar({ ws, quests, entries, now, today }: Props) {
   const zoom = useView((s) => s.calZoom)
-  const HOUR = CAL_ZOOMS[zoom] ?? 48
-  const PX = HOUR / 60
-  // Zoomed in far enough to see 5-minute steps, drags snap to them.
-  const SNAP = HOUR >= 160 ? 5 : 15
+  const fitted = zoom === CAL_FIT
   const snap = (m: number) => Math.round(m / SNAP) * SNAP
   const floorSnap = (m: number) => Math.floor(m / SNAP) * SNAP
   const day = useView((s) => s.day)
@@ -96,9 +101,64 @@ export function DayCalendar({ ws, quests, entries, now, today }: Props) {
       // All of this is logged fact; fading imported or done work made most history look disabled.
       quiet: false,
       editable: !live && !isPendingId(entry.id) && entry.start === start && entry.end === end,
+      startEditable: live && !!ws.timer && entry.start === start,
       dim: filter !== null && (entry.questId ?? "") !== filter,
     }
   })
+
+  // How tall an hour is. Fitted (the default): the logged stretch of the day fills the view, so a
+  // day with one block shows it large and a long day still fits without scrolling. On today the
+  // stretch runs to now; an empty day shows ten hours from the calendar's start hour.
+  const [viewH, setViewH] = useState(0)
+  useLayoutEffect(() => {
+    const el = scrollRef.current
+    if (!el) return
+    const ro = new ResizeObserver(() => setViewH(el.clientHeight))
+    ro.observe(el)
+    setViewH(el.clientHeight)
+    return () => ro.disconnect()
+  }, [])
+  const fit = (() => {
+    const first = items.length ? Math.min(...items.map((i) => i.s)) : null
+    const last = items.length ? Math.max(...items.map((i) => i.e)) : null
+    const startM = ws.settings.dayStartHour * 60
+    let a: number
+    let b: number
+    if (isToday) {
+      a = first ?? Math.min(startM, nowMin - 120)
+      b = Math.max(nowMin, last ?? 0)
+    } else if (first !== null && last !== null) {
+      a = first
+      b = last
+    } else {
+      a = startM
+      b = startM + 600
+    }
+    // Whole hours with a little air, at least three of them. Today only the recent stretch: the
+    // last few hours up to now are what gets edited; earlier blocks are a scroll away.
+    if (isToday) {
+      // A window that slides with the clock: its size never changes, so the scale holds still.
+      b = Math.min(dayMins, nowMin + FUTURE_MIN)
+      a = Math.max(0, b - FIT_TODAY_MIN)
+      return { a, b }
+    }
+    a = Math.max(0, Math.floor((a - 20) / 60) * 60)
+    b = Math.min(dayMins, Math.ceil((b + 20) / 60) * 60, a + FIT_PAST_MIN)
+    if (b - a < 180) {
+      b = Math.min(dayMins, a + 180)
+      a = Math.max(0, b - 180)
+    }
+    return { a, b }
+  })()
+  const HOUR = fitted
+    ? viewH > 0
+      ? Math.round(Math.max(CAL_ZOOMS[0], Math.min(CAL_ZOOMS[CAL_ZOOMS.length - 1], (viewH - 20) / ((fit.b - fit.a) / 60))))
+      : CAL_ZOOMS[1]
+    : (CAL_ZOOMS[zoom] ?? CAL_ZOOMS[1])
+  if (fitted) noteFittedHour(HOUR)
+  const PX = HOUR / 60
+  // Zoomed in far enough to see 5-minute steps, drags snap to them.
+  const SNAP = HOUR >= 160 ? 5 : 15
 
   // Apply the drag preview and the "new" draft.
   let shown = items.map((it) => (drag && drag.kind !== "new" && drag.id === it.id ? { ...it, s: drag.s, e: drag.e } : it))
@@ -108,16 +168,18 @@ export function DayCalendar({ ws, quests, entries, now, today }: Props) {
       : pop?.mode === "new" && pop.start >= base && pop.start < base + dayMins * 60000
         ? { s: (pop.start - base) / 60000, e: (pop.end - base) / 60000 }
         : null
-  if (draft) shown = [...shown, { id: DRAFT_ID, ...draft, title: "", color: undefined, live: false, quiet: false, editable: false, dim: false }]
+  if (draft) shown = [...shown, { id: DRAFT_ID, ...draft, title: "", color: undefined, live: false, quiet: false, editable: false, startEditable: false, dim: false }]
   /** The free gap (in minutes) around `at`, between neighbouring blocks and within [0, limit]. */
   const spans = items.map((i) => ({ id: i.id, start: i.s, end: i.e }))
   const gap = (at: number, except?: string) => gapAround(spans, at, 0, limit, except)
 
-  const earliest = Math.min(FIRST_HOUR * 60, ...items.map((i) => i.s))
+  const earliest = Math.min(FIRST_HOUR * 60, fit.a, ...items.map((i) => i.s))
   const fromH = Math.max(0, Math.floor(earliest / 60))
-  const toH = Math.ceil(dayMins / 60)
+  // Today ends a little past now: nothing can be logged later, so those hours are only noise.
+  const toM = isToday ? Math.min(dayMins, Math.max(nowMin + FUTURE_MIN, ...items.map((i) => i.e))) : dayMins
+  const toH = Math.ceil(toM / 60)
   const fromM = fromH * 60
-  const height = (toH - fromH) * HOUR
+  const height = (toM - fromM) * PX
   const y = (m: number) => (m - fromM) * PX
   const total = items.reduce((ms, it) => ms + (it.e - it.s) * 60000, 0)
   // Today with nothing running: the stretch since the last block ended, shaded with faint dots.
@@ -127,7 +189,7 @@ export function DayCalendar({ ws, quests, entries, now, today }: Props) {
   // Scroll near now on today, else to the first block (or the morning).
   useLayoutEffect(() => {
     const el = scrollRef.current
-    if (!el) return
+    if (!el || fitted) return
     const first = items.length ? Math.min(...items.map((i) => i.s)) : 8 * 60
     const target = isToday ? nowMin - 150 : first - 45
     // Land on a whole hour with its label in full (grid margin 8px, label 6px above the line).
@@ -152,11 +214,29 @@ export function DayCalendar({ ws, quests, entries, now, today }: Props) {
     const el = scrollRef.current
     const prev = pxRef.current
     pxRef.current = PX
-    if (!el || prev === PX) return
+    if (!el || prev === PX || fitted) return
     const mid = el.clientHeight / 2
     el.scrollTop = Math.max(0, ((topRef.current + mid - 8) / prev) * PX + 8 - mid)
     topRef.current = el.scrollTop
   }, [PX])
+
+  // Fitted: the stretch's first hour sits at the top, until the user scrolls themselves (then a
+  // growing day only rescales). A new day, or turning fit back on, lines it up again.
+  const aligned = useRef(true)
+  const fitKey = useRef("")
+  useLayoutEffect(() => {
+    const el = scrollRef.current
+    if (!el || !fitted || !el.clientHeight) return
+    const key = `${day}|${zoom}`
+    if (fitKey.current !== key) aligned.current = true
+    fitKey.current = key
+    if (!aligned.current) return
+    el.scrollTop = Math.max(0, y(fit.a) + 8 - 12)
+    topRef.current = el.scrollTop
+  }, [fitted, zoom, day, HOUR, fit.a, viewH])
+  const userScrolled = () => {
+    if (fitted) aligned.current = false
+  }
 
   const minuteAt = (clientY: number) => {
     const r = laneRef.current!.getBoundingClientRect()
@@ -237,6 +317,7 @@ export function DayCalendar({ ws, quests, entries, now, today }: Props) {
   function onBlockDown(ev: ReactPointerEvent<HTMLDivElement>, it: Item) {
     if (ev.button !== 0) return
     ev.stopPropagation()
+    if (it.startEditable) return liveDown(ev, it)
     if (!it.editable) return
     const touch = ev.pointerType === "touch"
     const el = ev.currentTarget
@@ -319,6 +400,55 @@ export function DayCalendar({ ws, quests, entries, now, today }: Props) {
     track((e) => follow(e.clientY), commit)
   }
 
+  /** Move the running timer's start: the server checks it (no overlap, not in the future). */
+  function setTimerStart(startMin: number) {
+    const start = base + Math.round(startMin * 60000)
+    if (ws.timer && start !== ws.timer.start) void send({ _tag: "SetTimerStart", start })
+  }
+
+  /**
+   * The live block: drag its top edge to move when the timer started (the end is always now).
+   * A click, or a drag anywhere else on it, opens its task.
+   */
+  function liveDown(ev: ReactPointerEvent<HTMLDivElement>, it: Item) {
+    const touch = ev.pointerType === "touch"
+    const box = ev.currentTarget.getBoundingClientRect()
+    const target = ev.target as Element
+    const top = target.classList.contains("rz-top") || (touch && box.height >= 36 && ev.clientY < box.top + 14)
+    const open = () => {
+      if (ws.timer) openDetail(ws.timer.taskId)
+    }
+    if (!top) {
+      if (!touch) ev.preventDefault()
+      return void track(() => {}, open)
+    }
+    const m0 = minuteAt(ev.clientY)
+    const follow = (clientY: number) => {
+      const d = dragRef.current
+      if (!d || d.kind !== "resize") return
+      const [lo] = gap(d.s0, d.id)
+      setDrag({ ...d, s: Math.max(lo, fromM, Math.min(d.e0 - 1, snap(d.s0 + minuteAt(clientY) - d.m0))) })
+    }
+    const commit = () => {
+      const d = dragRef.current
+      setDrag(null)
+      if (d?.kind === "resize" && d.s !== d.s0) setTimerStart(d.s)
+    }
+    const pick = (lift: boolean): Drag => ({ kind: "resize", edge: "start", id: it.id, s0: it.s, e0: it.e, m0, s: it.s, e: it.e, lift })
+    if (touch) {
+      holdRef.current?.()
+      holdRef.current = startHold(
+        { clientX: ev.clientX, clientY: ev.clientY, pointerId: ev.pointerId },
+        { onHold: () => setDrag(pick(true)), onMove: (p) => follow(p.clientY), onDrop: commit, onTap: open, onAbort: () => setDrag(null) },
+        CAL_HOLD_MS,
+      )
+      return
+    }
+    ev.preventDefault()
+    setDrag(pick(false))
+    track((e) => follow(e.clientY), commit)
+  }
+
   /**
    * Double-click an edge: the end grows to the next block's start (or now, or the day's end),
    * the start reaches back to the previous block's end.
@@ -343,7 +473,7 @@ export function DayCalendar({ ws, quests, entries, now, today }: Props) {
   // Finer lines once there is room: quarters from 108 px/h, else halves from 72 px/h.
   const step = HOUR >= 108 ? 15 : HOUR >= 72 ? 30 : 60
   const ticks: number[] = []
-  if (step < 60) for (let m = fromM; m < toH * 60; m += step) if (m % 60) ticks.push(m)
+  if (step < 60) for (let m = fromM; m < toM; m += step) if (m % 60) ticks.push(m)
   const popId = pop?.mode === "edit" ? pop.id : null
 
   return (
@@ -354,16 +484,26 @@ export function DayCalendar({ ws, quests, entries, now, today }: Props) {
         </span>
         <span className="r num">{total ? dur(total) : "–"}</span>
         <span className="cal-zoom">
-          <button type="button" onClick={() => zoomCalendar(-1)} disabled={zoom <= 0} aria-label="Zoom out" data-tip="Zoom out (−)">
+          <button type="button" className={`fit${fitted ? " on" : ""}`} onClick={fitCalendar} aria-pressed={fitted} data-tip="Fit the logged part of the day">
+            Fit
+          </button>
+          <button type="button" onClick={() => zoomCalendar(-1)} disabled={!fitted && zoom <= 0} aria-label="Zoom out" data-tip="Zoom out (−)">
             −
           </button>
-          <button type="button" onClick={() => zoomCalendar(1)} disabled={zoom >= CAL_ZOOMS.length - 1} aria-label="Zoom in" data-tip="Zoom in (+)">
+          <button type="button" onClick={() => zoomCalendar(1)} disabled={!fitted && zoom >= CAL_ZOOMS.length - 1} aria-label="Zoom in" data-tip="Zoom in (+)">
             +
           </button>
         </span>
         <PhoneTools />
       </div>
-      <div className="cal-scroll scroll" ref={scrollRef} onScroll={(e) => (topRef.current = e.currentTarget.scrollTop)}>
+      <div
+        className="cal-scroll scroll"
+        ref={scrollRef}
+        onScroll={(e) => (topRef.current = e.currentTarget.scrollTop)}
+        onWheel={userScrolled}
+        onTouchMove={userScrolled}
+        onKeyDown={userScrolled}
+      >
         <div className="cal-grid" style={{ height }}>
           {hours.map((h) => (
             <div key={h} className="cal-hour" style={{ top: y(h * 60) }}>
@@ -380,7 +520,7 @@ export function DayCalendar({ ws, quests, entries, now, today }: Props) {
             className={`cal-lane${future ? " future" : ""}${drag?.kind === "new" ? " creating" : ""}`}
             onPointerDown={onLaneDown}
           >
-            {limit < toH * 60 && (
+            {limit < toM && (
               <div className="cal-future" style={{ top: Math.max(0, y(Math.max(limit, fromM))) }} aria-hidden="true" />
             )}
             {shown.map((it) => {
@@ -395,7 +535,7 @@ export function DayCalendar({ ws, quests, entries, now, today }: Props) {
                   </div>
                 )
               const dragging = drag && drag.kind !== "new" && drag.id === it.id
-              const cls = ["cb", it.quiet && "quiet", it.dim && "dim", it.live && "live", h < 36 && "short", h < 16 && "tiny", dragging && "dragging", dragging && drag.lift && "lift", popId === it.id && "sel", it.editable && "edit"]
+              const cls = ["cb", it.quiet && "quiet", it.dim && "dim", it.live && "live", h < 36 && "short", h < 16 && "tiny", dragging && "dragging", dragging && drag.lift && "lift", popId === it.id && "sel", (it.editable || it.startEditable) && "edit"]
                 .filter(Boolean)
                 .join(" ")
               return (
@@ -414,6 +554,18 @@ export function DayCalendar({ ws, quests, entries, now, today }: Props) {
                   ) : (
                     <span className="cd num">{dur((it.e - it.s) * 60000)}</span>
                   )}
+                  {it.startEditable && (
+                    <i
+                      className="rz rz-top"
+                      aria-hidden="true"
+                      data-tip="Started earlier? Drag to move the start · double-click to join the block before"
+                      onDoubleClick={(e) => {
+                        e.stopPropagation()
+                        const [lo] = gap(it.s, it.id)
+                        if (lo < it.s && items.some((o) => o.id !== it.id && o.e === lo)) setTimerStart(lo)
+                      }}
+                    />
+                  )}
                   {it.editable && (
                     <>
                       <i className="rz rz-top" aria-hidden="true" data-tip="Drag to move the start · double-click to join the block before" onDoubleClick={(e) => joinEdge(e, it, "start")} />
@@ -428,7 +580,7 @@ export function DayCalendar({ ws, quests, entries, now, today }: Props) {
                 {idleMin * PX >= 22 && <span>idle {dur(Math.floor(idleMin) * 60000)}</span>}
               </div>
             )}
-            {isToday && nowMin >= fromM && nowMin <= toH * 60 && <div className="cal-now" style={{ top: y(nowMin) }} />}
+            {isToday && nowMin >= fromM && nowMin <= toM && <div className="cal-now" style={{ top: y(nowMin) }} />}
           </div>
         </div>
         {!items.length && <div className="cal-empty">{future ? "You can log time here once the day starts." : "Nothing logged. Drag on the grid to add time."}</div>}
