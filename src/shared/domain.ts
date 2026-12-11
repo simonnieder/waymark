@@ -32,7 +32,7 @@ export const Quest = Schema.Struct({
   /** Optional hours per week to spend on this aim. A guide, not a score. Optional: added after v1. */
   weeklyGoalHours: Schema.optional(Schema.NullOr(Schema.Number)),
 })
-export type Quest = typeof Quest.Type
+export interface Quest extends Schema.Schema.Type<typeof Quest> {}
 
 export const Task = Schema.Struct({
   id: Id,
@@ -50,7 +50,7 @@ export const Task = Schema.Struct({
   createdAt: Schema.Number,
   seriesId: Schema.NullOr(Id),
 })
-export type Task = typeof Task.Type
+export interface Task extends Schema.Schema.Type<typeof Task> {}
 
 export const Freq = Schema.Literals(["daily", "weekly", "monthly", "yearly"])
 
@@ -63,7 +63,7 @@ export const RecurrenceRule = Schema.Struct({
   start: Day,
   until: Schema.optional(Schema.NullOr(Day)),
 })
-export type RecurrenceRule = typeof RecurrenceRule.Type
+export interface RecurrenceRule extends Schema.Schema.Type<typeof RecurrenceRule> {}
 
 export const Series = Schema.Struct({
   id: Id,
@@ -77,7 +77,7 @@ export const Series = Schema.Struct({
   /** Days whose occurrence was deleted and must not be re-created. */
   skipped: Schema.Array(Day),
 })
-export type Series = typeof Series.Type
+export interface Series extends Schema.Schema.Type<typeof Series> {}
 
 export const Entry = Schema.Struct({
   id: Id,
@@ -91,10 +91,10 @@ export const Entry = Schema.Struct({
   source: Schema.optional(Schema.String),
   externalId: Schema.optional(Schema.String),
 })
-export type Entry = typeof Entry.Type
+export interface Entry extends Schema.Schema.Type<typeof Entry> {}
 
 export const Timer = Schema.Struct({ taskId: Id, start: Schema.Number })
-export type Timer = typeof Timer.Type
+export interface Timer extends Schema.Schema.Type<typeof Timer> {}
 
 export const Settings = Schema.Struct({
   theme: Schema.Literals(["system", "light", "dark"]),
@@ -104,7 +104,7 @@ export const Settings = Schema.Struct({
   newTaskPosition: Schema.Literals(["top", "bottom"]),
   dayStartHour: Schema.Number.annotate({ description: "First hour shown on the calendar grid" }),
 })
-export type Settings = typeof Settings.Type
+export interface Settings extends Schema.Schema.Type<typeof Settings> {}
 
 /** A saved weekly review. Stats are computed live from entries; only what Simon writes or picks is stored. */
 export const WeekReview = Schema.Struct({
@@ -116,7 +116,7 @@ export const WeekReview = Schema.Struct({
   /** Per-aim weekly goals (quest id → hours) in force for that week, kept like `target`. */
   goals: Schema.optional(Schema.Record(Schema.String, Schema.Number)),
 })
-export type WeekReview = typeof WeekReview.Type
+export interface WeekReview extends Schema.Schema.Type<typeof WeekReview> {}
 
 export const Workspace = Schema.Struct({
   version: Schema.Literal(1),
@@ -132,4 +132,4 @@ export const Workspace = Schema.Struct({
   reviews: Schema.optional(Schema.Record(Schema.String, WeekReview)),
   settings: Settings,
 })
-export type Workspace = typeof Workspace.Type
+export interface Workspace extends Schema.Schema.Type<typeof Workspace> {}
