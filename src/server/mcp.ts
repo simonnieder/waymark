@@ -5,7 +5,9 @@ import { z } from "zod"
 import { addDays, dayStart, isDay, formatDuration, minuteLabel, startOfWeek, timeOfDay, toDay, weekdayIndex } from "../shared/dates.ts"
 import type { Command } from "../shared/commands.ts"
 import type { Entry, Quest, Task, Workspace } from "../shared/domain.ts"
+import { DAY_START_HOUR, ESTIMATE_MINUTES, WEEK_HOURS, WEEKDAY } from "../shared/limits.ts"
 import { quickAddCommand } from "../shared/quickAdd.ts"
+import { MAX_FOCUS_AIMS } from "../shared/review.ts"
 import { describe as describeRule } from "../shared/recurrence.ts"
 import { type DecodeError, type PlannerError, wireTag } from "./errors.ts"
 import { Planner } from "./planner.ts"
@@ -370,7 +372,7 @@ export function createMcpServer(context: Context.Context<Services>): McpServer {
       quest: questArg.optional(),
       day: dayArg.optional().describe("Omit for the backlog"),
       start: clockArg.optional().describe("Planned start time HH:MM (needs a day)"),
-      durationMinutes: z.number().int().positive().max(1440).optional().describe("Estimate in minutes: how long the task should take, e.g. 45"),
+      durationMinutes: z.number().int().min(ESTIMATE_MINUTES.min).max(ESTIMATE_MINUTES.max).optional().describe("Estimate in minutes: how long the task should take, e.g. 45"),
       beforeId: z.string().optional().describe("Insert before this task in the day's list"),
     },
     (a) =>
@@ -396,7 +398,7 @@ export function createMcpServer(context: Context.Context<Services>): McpServer {
       quest: questArg.nullable().optional(),
       day: dayArg.nullable().optional().describe("null moves it to the backlog"),
       start: clockArg.nullable().optional(),
-      durationMinutes: z.number().int().positive().max(1440).nullable().optional().describe("Estimate in minutes; null clears it"),
+      durationMinutes: z.number().int().min(ESTIMATE_MINUTES.min).max(ESTIMATE_MINUTES.max).nullable().optional().describe("Estimate in minutes; null clears it"),
       applyToSeries: z.boolean().optional(),
     },
     (a) =>
@@ -458,7 +460,7 @@ export function createMcpServer(context: Context.Context<Services>): McpServer {
       freq: z.enum(["daily", "weekly", "monthly", "yearly", "none"]),
       interval: z.number().int().positive().optional().describe("Every N days/weeks/…; default 1"),
       weekdays: z
-        .array(z.union([z.number().int().min(0).max(6), z.string()]))
+        .array(z.union([z.number().int().min(WEEKDAY.min).max(WEEKDAY.max), z.string()]))
         .optional()
         .describe('Weekly only: 0=Mon…6=Sun or names like "mon". Default: the start day\'s weekday'),
       start: dayArg.optional().describe("First occurrence; defaults to the task's day for a new repeat; a task that already repeats keeps its series start"),
@@ -514,7 +516,7 @@ export function createMcpServer(context: Context.Context<Services>): McpServer {
       color: z.string().optional(),
       icon: z.string().optional(),
       status: z.enum(["active", "completed"]).optional(),
-      weeklyGoalHours: z.number().min(0).max(168).nullable().optional().describe("Hours per week to aim for on this quest; a guide. null or 0 clears it"),
+      weeklyGoalHours: z.number().min(WEEK_HOURS.min).max(WEEK_HOURS.max).nullable().optional().describe("Hours per week to aim for on this quest; a guide. null or 0 clears it"),
     },
     ({ quest, ...rest }) =>
       Effect.gen(function* () {
@@ -764,7 +766,7 @@ export function createMcpServer(context: Context.Context<Services>): McpServer {
     {
       day: dayArg.optional().describe("Any day in the week; defaults to today"),
       text: z.string().optional().describe("How the week went"),
-      focusAims: z.array(questArg).max(3).optional().describe("Up to 3 aims (ids or titles) to lean into next week"),
+      focusAims: z.array(questArg).max(MAX_FOCUS_AIMS).optional().describe(`Up to ${MAX_FOCUS_AIMS} aims (ids or titles) to lean into next week`),
     },
     (a) =>
       Effect.gen(function* () {
@@ -806,11 +808,11 @@ export function createMcpServer(context: Context.Context<Services>): McpServer {
     "Change settings. Only given fields change.",
     {
       theme: z.enum(["system", "light", "dark"]).optional(),
-      weeklyTargetHours: z.number().min(0).max(168).optional().describe("Weekly quest-hours goal"),
+      weeklyTargetHours: z.number().min(WEEK_HOURS.min).max(WEEK_HOURS.max).optional().describe("Weekly quest-hours goal"),
       hideOther: z.boolean().optional().describe("Hide tasks without a quest"),
       clock24: z.boolean().optional(),
       newTaskPosition: z.enum(["top", "bottom"]).optional(),
-      dayStartHour: z.number().int().min(0).max(23).optional().describe("First hour shown on the calendar"),
+      dayStartHour: z.number().int().min(DAY_START_HOUR.min).max(DAY_START_HOUR.max).optional().describe("First hour shown on the calendar"),
     },
     (a) => commandThen({ _tag: "UpdateSettings", patch: a }, (w) => `Settings: ${JSON.stringify(w.settings)}`),
   )

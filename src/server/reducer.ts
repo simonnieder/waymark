@@ -3,6 +3,7 @@ import type { Command } from "../shared/commands.ts"
 import { addDays, startOfWeek, timeOfDay, toDay } from "../shared/dates.ts"
 import type { Entry, Quest, RecurrenceRule, Task, Workspace } from "../shared/domain.ts"
 import { QUEST_COLORS } from "../shared/aims.ts"
+import { DAY_START_HOUR, ESTIMATE_MINUTES, inRange, START_MINUTE, WEEK_HOURS, WEEKDAY } from "../shared/limits.ts"
 import { findOverlap, freeSegments, MIN_TIMER_ENTRY_MS, overlapMessage, planImport, timerStart } from "../shared/entries.ts"
 import { matches, occurrencesBetween, seriesStart } from "../shared/recurrence.ts"
 import { liveGoals, MAX_FOCUS_AIMS, mergeWeekReview } from "../shared/review.ts"
@@ -124,10 +125,11 @@ export function placeOrder(
 // Validation
 
 const checkMinutes = (startMinute: number | null | undefined, durationMinutes: number | null | undefined) => {
-  if (startMinute != null && (!Number.isFinite(startMinute) || startMinute < 0 || startMinute >= 1440))
-    return invalid("startMinute must be between 0 and 1439")
-  if (durationMinutes != null && (!Number.isFinite(durationMinutes) || durationMinutes <= 0 || durationMinutes > 1440))
-    return invalid("durationMinutes must be between 1 and 1440")
+  if (startMinute != null && !inRange(startMinute, START_MINUTE))
+    return invalid(`startMinute must be between ${START_MINUTE.min} and ${START_MINUTE.max}`)
+  // An estimate may be fractional (0 < d ≤ max); the client and MCP offer whole minutes.
+  if (durationMinutes != null && !(durationMinutes > 0 && inRange(durationMinutes, { min: 0, max: ESTIMATE_MINUTES.max })))
+    return invalid(`durationMinutes must be between ${ESTIMATE_MINUTES.min} and ${ESTIMATE_MINUTES.max}`)
   return Result.succeed(undefined)
 }
 
@@ -144,7 +146,7 @@ const checkRange = (start: number, end: number, now: number) => {
 function normalizeRule(rule: RecurrenceRule): Result.Result<Types.DeepMutable<RecurrenceRule>, InvalidCommand> {
   const interval = Math.floor(rule.interval)
   if (!Number.isFinite(interval) || interval < 1) return invalid("interval must be at least 1")
-  if (rule.weekdays?.some((w) => !Number.isInteger(w) || w < 0 || w > 6))
+  if (rule.weekdays?.some((w) => !Number.isInteger(w) || !inRange(w, WEEKDAY)))
     return invalid("weekdays must be integers 0 (Monday) … 6 (Sunday)")
   if (rule.until && rule.until < rule.start) return invalid("until must not be before start")
   const { weekdays, ...rest } = rule
@@ -361,7 +363,7 @@ export function applyCommand(d: Draft, cmd: Command, ctx: Ctx): Result.Result<Cr
         if (cmd.icon !== undefined) q.icon = cmd.icon
         if (cmd.weeklyGoalHours !== undefined) {
           const g = cmd.weeklyGoalHours
-          if (g !== null && !(g >= 0 && g <= 168)) return yield* invalid("weeklyGoalHours must be between 0 and 168, or null")
+          if (g !== null && !inRange(g, WEEK_HOURS)) return yield* invalid(`weeklyGoalHours must be between ${WEEK_HOURS.min} and ${WEEK_HOURS.max}, or null`)
           if (g === null || g === 0) delete q.weeklyGoalHours
           else q.weeklyGoalHours = g
         }
@@ -499,10 +501,10 @@ export function applyCommand(d: Draft, cmd: Command, ctx: Ctx): Result.Result<Cr
     case "UpdateSettings":
       return Result.gen(function* () {
         const p = cmd.patch
-        if (p.weeklyTargetHours !== undefined && !(p.weeklyTargetHours >= 0 && p.weeklyTargetHours <= 168))
-          return yield* invalid("weeklyTargetHours must be between 0 and 168")
-        if (p.dayStartHour !== undefined && !(Number.isInteger(p.dayStartHour) && p.dayStartHour >= 0 && p.dayStartHour <= 23))
-          return yield* invalid("dayStartHour must be an integer 0–23")
+        if (p.weeklyTargetHours !== undefined && !inRange(p.weeklyTargetHours, WEEK_HOURS))
+          return yield* invalid(`weeklyTargetHours must be between ${WEEK_HOURS.min} and ${WEEK_HOURS.max}`)
+        if (p.dayStartHour !== undefined && !(Number.isInteger(p.dayStartHour) && inRange(p.dayStartHour, DAY_START_HOUR)))
+          return yield* invalid(`dayStartHour must be an integer ${DAY_START_HOUR.min}–${DAY_START_HOUR.max}`)
         for (const [k, v] of Object.entries(p)) if (v !== undefined) (d.settings as Record<string, unknown>)[k] = v
         if (p.weeklyTargetHours !== undefined) refreshThisWeek(d, ctx)
         return undefined

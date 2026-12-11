@@ -1,5 +1,6 @@
 import type { Quest, Task } from "./domain.ts"
 import { addDays, isDay, toDay, weekdayIndex } from "./dates.ts"
+import { ESTIMATE_MINUTES, inRange } from "./limits.ts"
 
 const WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
 
@@ -23,7 +24,7 @@ export function parseEstimate(tok: string): number | undefined {
   if ((m = t.match(/^(\d{1,4})m?$/))) min = Number(m[1])
   else if ((m = t.match(/^(\d{1,2})h(?:(\d{1,2})m?)?$/))) min = Number(m[1]) * 60 + (m[2] ? Number(m[2]) : 0)
   else if ((m = t.match(/^(\d{1,2}(?:[.,]\d{1,2})?)h$/))) min = Math.round(Number(m[1].replace(",", ".")) * 60)
-  return min !== undefined && min >= 1 && min <= 1440 ? min : undefined
+  return min !== undefined && inRange(min, ESTIMATE_MINUTES) ? min : undefined
 }
 
 /** An estimate as written on a row and in `~` tokens: "45m", "1h", "1h30". */

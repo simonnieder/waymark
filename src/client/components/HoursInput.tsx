@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react"
+import { hoursMessage, inRange, WEEK_HOURS } from "../../shared/limits.ts"
 import { toast } from "../ui.ts"
 
 /** Keep only what an hours value can hold while typing: digits and one decimal mark. */
@@ -31,9 +32,9 @@ export function HoursInput(props: {
       return
     }
     const v = Number(raw)
-    if (!Number.isFinite(v) || v < 0 || v > 168) {
+    if (!inRange(v, WEEK_HOURS)) {
       el.value = shown
-      toast("Hours must be between 0 and 168.", { tone: "error" })
+      toast(hoursMessage, { tone: "error" })
       return
     }
     const next = Math.round(v * 10) / 10

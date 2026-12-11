@@ -1,6 +1,7 @@
 import { type CSSProperties, useEffect } from "react"
 import { Glyph } from "../components/Glyph.tsx"
 import { minuteLabel } from "../../shared/dates.ts"
+import { DAY_START_HOUR } from "../../shared/limits.ts"
 import type { Settings, Workspace } from "../../shared/domain.ts"
 import { send } from "../api.ts"
 import { HoursInput } from "../components/HoursInput.tsx"
@@ -115,7 +116,7 @@ export function SettingsSheet({ ws }: { ws: Workspace }) {
               <small>First hour on the day calendar.</small>
             </label>
             <select id="set-daystart" className="set-select" value={st.dayStartHour} onChange={(e) => save({ dayStartHour: Number(e.currentTarget.value) })}>
-              {Array.from({ length: 24 }, (_, h) => (
+              {Array.from({ length: DAY_START_HOUR.max - DAY_START_HOUR.min + 1 }, (_, i) => DAY_START_HOUR.min + i).map((h) => (
                 <option key={h} value={h}>
                   {minuteLabel(h * 60, st.clock24)}
                 </option>

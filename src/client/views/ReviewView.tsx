@@ -1,6 +1,7 @@
 import { type CSSProperties, useEffect, useMemo, useRef, useState } from "react"
 import { addDays, label, startOfWeek, weekRangeLabel } from "../../shared/dates.ts"
 import type { Task, Workspace } from "../../shared/domain.ts"
+import { hoursMessage, inRange, WEEK_HOURS } from "../../shared/limits.ts"
 import { hours1, MAX_FOCUS_AIMS, type ReviewAim, type WeekStats, weekStats } from "../../shared/review.ts"
 import { send } from "../api.ts"
 import { AimTag } from "../components/AimTag.tsx"
@@ -161,7 +162,7 @@ function TargetEdit({ targetMs }: { targetMs: number }) {
     setEditing(false)
     const v = Number(raw.replace(",", "."))
     if (raw.trim() === "") return
-    if (!Number.isFinite(v) || v < 0 || v > 168) return void toast("Hours must be between 0 and 168.", { tone: "error" })
+    if (!inRange(v, WEEK_HOURS)) return void toast(hoursMessage, { tone: "error" })
     const next = Math.round(v * 10) / 10
     if (next !== hours) void send({ _tag: "UpdateSettings", patch: { weeklyTargetHours: next } })
   }
