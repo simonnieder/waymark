@@ -162,7 +162,11 @@ export const make = (options: Options = {}) =>
     else yield* rolloverOnly
 
     if (options.refresh !== false) {
-      const tick = materializeRange().pipe(Effect.catchTag("StorageError", (e) => Effect.logWarning(e.message)))
+      const tick = materializeRange().pipe(
+        Effect.catchTag("StorageError", (e) =>
+          Effect.logWarning("planner.refresh_failed").pipe(Effect.annotateLogs({ error: e.message })),
+        ),
+      )
       yield* tick.pipe(Effect.repeat(Schedule.spaced("1 hour")), Effect.forkScoped)
       // Day change: run the same step within a minute of midnight.
       let lastDay = (yield* ctxNow).today

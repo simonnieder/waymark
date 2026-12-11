@@ -27,7 +27,9 @@ const program = Effect.gen(function* () {
   const { host, port } = yield* ServerConfig
   const dataPath = yield* WorkspaceStore.dataPath
   yield* serveHttp({ host, port, staticDir })
-  yield* Effect.logInfo(`Waymark listening on http://${host}:${port} (data: ${dataPath}; MCP at /mcp)`)
+  yield* Effect.logInfo("waymark.listening").pipe(
+    Effect.annotateLogs({ url: `http://${host}:${port}`, mcp: `http://${host}:${port}/mcp`, data: dataPath }),
+  )
   return yield* Effect.never
 }).pipe(Effect.scoped, Effect.provide(AppLayer))
 
