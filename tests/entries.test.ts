@@ -64,6 +64,22 @@ test("Stopping the timer logs only the gaps around time logged by hand meanwhile
     }),
   ))
 
+test("A short block is not absorbed by a timer restarted on its task, so a quick switch keeps it", () =>
+  withPlanner(
+    Effect.gen(function* () {
+      // Found by tests/planner.tear.ts: the timer took the 10s block's start, the switch came
+      // under 30s after that start, and the block went with the dropped timer run.
+      const a = (yield* exec({ _tag: "AddTask", title: "A", day: "2026-12-02" })).createdId!
+      const b = (yield* exec({ _tag: "AddTask", title: "B", day: "2026-12-02" })).createdId!
+      yield* exec({ _tag: "LogTime", taskId: a, start: T0 - 10_000, end: T0 })
+      yield* exec({ _tag: "StartTimer", taskId: a })
+      yield* exec({ _tag: "StartTimer", taskId: b })
+      const w = yield* ws
+      assert.deepEqual(w.entries.map((e) => [e.taskId, e.start - T0, e.end - T0]), [[a, -10_000, 0]])
+      assert.deepEqual(w.timer, { taskId: b, start: T0 })
+    }),
+  ))
+
 test("ImportEntries: one undo step, creates aims with colours, skips duplicates and overlaps", () =>
   withPlanner(
     Effect.gen(function* () {

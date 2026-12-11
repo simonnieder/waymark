@@ -125,10 +125,13 @@ export function planImport(
 /** A gap shorter than this between blocks is closed. */
 export const SNAP_GAP_MS = 60_000
 
+/** Timer runs shorter than this are not logged (a start tapped by mistake). */
+export const MIN_TIMER_ENTRY_MS = 30_000
+
 /**
  * Where a timer for `taskId` started at `now` begins. If a block ended under a minute ago, the
  * new one connects to it: the same task continues that block (it is dropped and the timer takes
- * its start), another task starts where it ended.
+ * its start), another task, or a block too short to be a timer run, starts where it ended.
  */
 export function timerStart(
   entries: ReadonlyArray<{ readonly id: string; readonly taskId: string | null; readonly start: number; readonly end: number }>,
@@ -138,5 +141,7 @@ export function timerStart(
   let last: (typeof entries)[number] | undefined
   for (const e of entries) if (e.end <= now && (!last || e.end > last.end)) last = e
   if (!last || now - last.end >= SNAP_GAP_MS) return { start: now }
-  return last.taskId === taskId ? { start: last.start, continues: last.id } : { start: last.end }
+  // A block shorter than a timer run that would be logged is never absorbed: stopping the timer
+  // again within that run would drop it with the timer's own time.
+  return last.taskId === taskId && last.end - last.start >= MIN_TIMER_ENTRY_MS ? { start: last.start, continues: last.id } : { start: last.end }
 }

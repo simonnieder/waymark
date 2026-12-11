@@ -3,7 +3,7 @@ import type { Command } from "../shared/commands.ts"
 import { addDays, startOfWeek, toDay } from "../shared/dates.ts"
 import type { Entry, Quest, RecurrenceRule, Task, Workspace } from "../shared/domain.ts"
 import { QUEST_COLORS } from "../shared/aims.ts"
-import { findOverlap, freeSegments, overlapMessage, planImport, timerStart } from "../shared/entries.ts"
+import { findOverlap, freeSegments, MIN_TIMER_ENTRY_MS, overlapMessage, planImport, timerStart } from "../shared/entries.ts"
 import { matches, occurrencesBetween, seriesStart } from "../shared/recurrence.ts"
 import { liveGoals, MAX_FOCUS_AIMS } from "../shared/review.ts"
 import {
@@ -45,8 +45,8 @@ export function randomId(): string {
 
 export const cloneDraft = (ws: Workspace): Draft => structuredClone(ws) as Draft
 
-/** Entries shorter than this are discarded when a timer stops. */
-export const MIN_TIMER_ENTRY_MS = 30_000
+/** Entries shorter than this are discarded when a timer stops (shared with timerStart). */
+export { MIN_TIMER_ENTRY_MS }
 export const UNDO_LIMIT = 50
 export const WINDOW_PAST_DAYS = 7
 export const WINDOW_FUTURE_DAYS = 60
