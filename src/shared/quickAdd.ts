@@ -1,5 +1,5 @@
 import type { Quest, Task } from "./domain.ts"
-import { addDays, toDay, weekdayIndex } from "./dates.ts"
+import { addDays, parseDay, toDay, weekdayIndex } from "./dates.ts"
 
 const WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
 
@@ -42,7 +42,8 @@ export function parseDayToken(tok: string, today: string): string | null | undef
   if (t === "tomorrow" || t === "tom" || t === "tmr") return addDays(today, 1)
   if (t === "backlog" || t === "someday" || t === "later") return null
   if (t === "nextweek" || t === "next" || t === "nw") return addDays(today, 7 - weekdayIndex(today))
-  if (/^\d{4}-\d{2}-\d{2}$/.test(t)) return t
+  // Only a real calendar day: "2026-02-30" is not a token (it would file the task under no visible day).
+  if (/^\d{4}-\d{2}-\d{2}$/.test(t)) return toDay(parseDay(t)) === t ? t : undefined
   const wd = WEEKDAYS.findIndex((w) => t.startsWith(w))
   if (wd >= 0 && t.length >= 3) {
     const diff = (wd - weekdayIndex(today) + 7) % 7 || 7
