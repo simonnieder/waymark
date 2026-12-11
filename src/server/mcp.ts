@@ -22,7 +22,7 @@ import { entriesOverlapping, type HoursSummary, questList, type WeekReview } fro
 export const SERVER_INFO = { name: "waymark", version: "0.1.0" }
 
 const INSTRUCTIONS = `Waymark is a goal-driven planner. Quests are long-term goals; tasks are todos scheduled on a day (or unscheduled in the backlog); time is logged as entries, either with the stopwatch timer or after the fact.
-Start with get_overview. Days accept "today", "tomorrow", "yesterday", a weekday name (next occurrence, today included) or YYYY-MM-DD. Times accept "HH:MM" (24h) on the given day. Quest inputs accept the quest id or its title. Every change can be reverted with undo.`
+Start with get_overview. get_day shows one day, review_week a whole week (tasks, hours, aims and the saved weekly review), list_entries the logged time and hours for any range. complete_task also reopens (done: false); update_quest's status completes or reopens a quest. Days accept "today", "tomorrow", "yesterday", a weekday name (next occurrence, today included) or YYYY-MM-DD. Times accept "HH:MM" (24h) on the given day. Quest inputs accept the quest id or its title. Every change can be reverted with undo.`
 
 /** Bad tool input that we catch before building a Command. */
 class InputError extends Schema.TaggedError<InputError>()("Mcp.InputError", { message: Schema.String }) {}
@@ -272,56 +272,19 @@ export function createMcpServer(context: Context.Context<Services>): McpServer {
   )
 
   tool(
-    "get_week",
-    "The Monday–Sunday week containing a day: tasks per day, hours per day and per quest vs the weekly target.",
-    { day: dayArg.optional().describe("Any day in the week; defaults to today") },
-    (a) =>
-      Effect.gen(function* () {
-        const { planner, today } = yield* env
-        const day = yield* optDay(a.day, today)
-        const r = yield* planner.weekReview(day)
-        const ws = yield* planner.workspace
-        const tasks = yield* planner.tasksInRange(r.weekStart, r.weekEnd)
-        const entries = entriesOverlapping(ws, r.weekStart, r.weekEnd)
-        const text = [
-          `Week ${r.weekStart} – ${r.weekEnd}`,
-          ...r.days.map(
-            (d) => `\n${d.day} · ${d.done}/${d.planned} done · ${hours(d.ms)} logged\n${fmtTasks(tasks.filter((t) => t.day === d.day), ws)}`,
-          ),
-          `\n${fmtHours(r.hours, r.weeklyTargetHours)}`,
-        ].join("\n")
-        return ok(text, { weekStart: r.weekStart, weekEnd: r.weekEnd, days: r.days, hours: r.hours, weeklyTargetHours: r.weeklyTargetHours, tasks, entries })
-      }),
-    { readOnlyHint: true },
-  )
-
-  tool(
-    "get_hours",
-    "Logged hours for a date range: total, quest hours, other hours and per-quest breakdown (includes the running timer).",
-    { from: dayArg, to: dayArg },
-    (a) =>
-      Effect.gen(function* () {
-        const { planner, today } = yield* env
-        const from = yield* parseDayInput(a.from, today)
-        const to = yield* parseDayInput(a.to, today)
-        const h = yield* planner.hoursSummary(from, to)
-        return ok(`${from} – ${to}\n${fmtHours(h)}`, { ...h })
-      }),
-    { readOnlyHint: true },
-  )
-
-  tool(
     "list_entries",
-    "Logged time entries between two days (inclusive), with ids for update_entry / delete_entry.",
+    "Logged time between two days (inclusive): the entries, with ids for update_entry / delete_entry, and the hours: total, on aims, other, and per aim. Hours include the running timer and match the Review screen.",
     { from: dayArg.optional().describe("Defaults to today"), to: dayArg.optional().describe("Defaults to from") },
     (a) =>
       Effect.gen(function* () {
-        const { today, ws } = yield* env
+        const { planner, today, ws } = yield* env
         const from = yield* optDay(a.from, today)
         const to = a.to ? yield* parseDayInput(a.to, today) : from
         const entries = entriesOverlapping(ws, from, to)
+        const h = yield* planner.hoursSummary(from, to)
         const lines = entries.map((e) => `${toDay(new Date(e.start))} ${fmtEntry(e, ws).slice(2)}`)
-        return ok(`${entries.length} entr${entries.length === 1 ? "y" : "ies"}\n${lines.join("\n")}`, { entries })
+        const text = [`${from} – ${to}: ${entries.length} entr${entries.length === 1 ? "y" : "ies"}`, ...lines, fmtHours(h)].join("\n")
+        return ok(text, { entries, hours: h })
       }),
     { readOnlyHint: true },
   )
@@ -415,12 +378,14 @@ export function createMcpServer(context: Context.Context<Services>): McpServer {
       }),
   )
 
-  tool("complete_task", "Mark a task done. Stops and logs the timer if it is running on this task.", { id: z.string() }, (a) =>
-    commandThen({ _tag: "SetTaskDone", id: a.id, done: true }, (w) => `Completed ${taskLine(a.id)(w)}`),
-  )
-
-  tool("reopen_task", "Mark a done task as not done.", { id: z.string() }, (a) =>
-    commandThen({ _tag: "SetTaskDone", id: a.id, done: false }, (w) => `Reopened ${taskLine(a.id)(w)}`),
+  tool(
+    "complete_task",
+    "Mark a task done (stops and logs its timer if running), or not done again with done: false.",
+    { id: z.string(), done: z.boolean().optional().describe("Default true; false reopens the task") },
+    (a) => {
+      const done = a.done ?? true
+      return commandThen({ _tag: "SetTaskDone", id: a.id, done }, (w) => `${done ? "Completed" : "Reopened"} ${taskLine(a.id)(w)}`)
+    },
   )
 
   tool(
@@ -508,14 +473,14 @@ export function createMcpServer(context: Context.Context<Services>): McpServer {
 
   tool(
     "update_quest",
-    "Edit a quest's title, description, color, icon, status or weekly time goal (weeklyGoalHours; null or 0 clears it).",
+    "Edit a quest's title, description, color, icon, status or weekly time goal (weeklyGoalHours; null or 0 clears it). Complete a quest with status \"completed\", reopen it with status \"active\".",
     {
       quest: questArg,
       title: z.string().min(1).optional(),
       description: z.string().optional(),
       color: z.string().optional(),
       icon: z.string().optional(),
-      status: z.enum(["active", "completed"]).optional(),
+      status: z.enum(["active", "completed"]).optional().describe('"completed" completes the quest, "active" reopens it'),
       weeklyGoalHours: z.number().min(WEEK_HOURS.min).max(WEEK_HOURS.max).nullable().optional().describe("Hours per week to aim for on this quest; a guide. null or 0 clears it"),
     },
     ({ quest, ...rest }) =>
@@ -523,19 +488,6 @@ export function createMcpServer(context: Context.Context<Services>): McpServer {
         const { ws } = yield* env
         const id = (yield* resolveQuest(ws, quest)) ?? quest
         return yield* commandThen({ _tag: "UpdateQuest", id, ...rest }, (w) => `Updated quest ${questLine(id)(w)}`)
-      }),
-  )
-
-  tool(
-    "complete_quest",
-    "Mark a quest completed (or reopen it with reopen: true).",
-    { quest: questArg, reopen: z.boolean().optional() },
-    (a) =>
-      Effect.gen(function* () {
-        const { ws } = yield* env
-        const id = (yield* resolveQuest(ws, a.quest)) ?? a.quest
-        const status = a.reopen ? "active" : "completed"
-        return yield* commandThen({ _tag: "UpdateQuest", id, status }, (w) => `${a.reopen ? "Reopened" : "Completed"} quest ${questLine(id)(w)}`)
       }),
   )
 
@@ -696,7 +648,7 @@ export function createMcpServer(context: Context.Context<Services>): McpServer {
     { readOnlyHint: true },
   )
 
-  const fmtWeekReview = (r: WeekReview, ws: Workspace) => {
+  const fmtWeekReview = (r: WeekReview, ws: Workspace, tasks: ReadonlyArray<Task>) => {
     const st = r.stats
     const aimName = (id: string | null) => (id ? (ws.quests.find((q) => q.id === id)?.title ?? "(deleted aim)") : "Other")
     const done = r.days.reduce((s, d) => s + d.done, 0)
@@ -707,7 +659,10 @@ export function createMcpServer(context: Context.Context<Services>): McpServer {
       `On aims ${hours(st.aimMs)} of the ${r.weeklyTargetHours}h target (${Math.round(st.targetProgress * 100)}%, a guide, not a score)${st.targetHitDay ? `, reached ${st.targetHitDay}` : ""} · aim work ${Math.round(st.aimShare * 100)}%, Other ${st.totalMs ? 100 - Math.round(st.aimShare * 100) : 0}%`,
       `Active days ${st.activeDays}/7 · streak ${st.streak} · ${st.blockCount} blocks, avg ${hours(st.avgBlockMs)}${st.longest ? ` · longest ${hours(st.longest.ms)} "${st.longest.title}" on ${st.longest.day}` : ""} · 4-week average ${hours(st.avg4Ms)}`,
       `${st.done.length} task(s) done; ${done}/${planned} tasks planned in the week done`,
-      ...r.days.map((d) => `- ${d.day}: ${d.done}/${d.planned} done, ${hours(d.ms)} logged`),
+      ...r.days.map((d) => {
+        const own = tasks.filter((t) => t.day === d.day)
+        return `- ${d.day}: ${d.done}/${d.planned} done, ${hours(d.ms)} logged${own.length ? `\n${own.map((t) => `  ${fmtTask(t, ws)}`).join("\n")}` : ""}`
+      }),
       `Hours per aim (vs last week):\n${st.perAim.map((a) => `  - ${aimName(a.questId)}: ${hours(a.ms)}${a.goalMs ? ` of a ${hours(a.goalMs)} goal` : ""} (last week ${hours(a.prevMs)})`).join("\n") || "  (none)"}`,
       `Done:\n${fmtTasks(st.done, ws, true)}`,
       `Still open:\n${fmtTasks(r.open, ws, true)}`,
@@ -715,7 +670,7 @@ export function createMcpServer(context: Context.Context<Services>): McpServer {
         ? `Day reflections:\n${Object.entries(r.reflections).map(([d, t]) => `- ${d}: ${t}`).join("\n")}`
         : "",
       saved
-        ? `Weekly review: ${saved.text || "(no text)"}\nNext week, lean into: ${saved.focusAimIds.map(aimName).join(", ") || "(no aims picked)"}`
+        ? `Weekly review: ${saved.text || "(no text)"}\nNext week, lean into: ${saved.focusAimIds.map(aimName).join(", ") || "(no aims picked)"}\nSaved ${new Date(saved.updatedAt).toISOString()}${saved.target !== undefined ? ` · target ${saved.target}h` : ""}`
         : "Weekly review: (none saved yet — save one with set_week_review)",
     ]
       .filter(Boolean)
@@ -724,7 +679,7 @@ export function createMcpServer(context: Context.Context<Services>): McpServer {
 
   tool(
     "review_week",
-    "Weekly review for the Monday–Sunday week containing a day: the same numbers as the Review screen (hours vs target, aim share, active days, streak, longest block, hours per aim vs last week, done and open tasks) plus the saved weekly review.",
+    "The Monday–Sunday week containing a day, with the same numbers as the Review screen: headline, hours on aims vs the weekly target, aim share, active days, streak, longest block, hours per day and per aim (vs last week and each aim's goal), tasks per day, done and open tasks, day reflections, and the saved weekly review with its focus aims. Save the review with set_week_review.",
     { day: dayArg.optional().describe("Any day in the week; defaults to today") },
     (a) =>
       Effect.gen(function* () {
@@ -732,30 +687,11 @@ export function createMcpServer(context: Context.Context<Services>): McpServer {
         const day = yield* optDay(a.day, today)
         const r = yield* planner.weekReview(day)
         const ws = yield* planner.workspace
-        return ok(fmtWeekReview(r, ws), { ...r })
-      }),
-    { readOnlyHint: true },
-  )
-
-  tool(
-    "get_week_review",
-    "The saved weekly review (reflection text, next week's focus aims, the target it was saved with) for the week containing a day, with the week's headline numbers.",
-    { day: dayArg.optional().describe("Any day in the week; defaults to today") },
-    (a) =>
-      Effect.gen(function* () {
-        const { planner, today } = yield* env
-        const day = yield* optDay(a.day, today)
-        const r = yield* planner.weekReview(day)
-        const ws = yield* planner.workspace
-        const saved = r.stats.review
-        const aims = (saved?.focusAimIds ?? []).map((id) => ({ id, title: ws.quests.find((q) => q.id === id)?.title ?? "(deleted aim)" }))
-        const text = [
-          `Week ${r.weekStart} – ${r.weekEnd}: ${r.headline}`,
-          saved
-            ? `Reflection: ${saved.text || "(none)"}\nNext week, lean into: ${aims.map((x) => x.title).join(", ") || "(none)"}\nSaved ${new Date(saved.updatedAt).toISOString()}${saved.target !== undefined ? ` · target ${saved.target}h` : ""}`
-            : "No weekly review saved for this week.",
-        ].join("\n")
-        return ok(text, { weekStart: r.weekStart, headline: r.headline, review: saved, focusAims: aims })
+        const tasks = yield* planner.tasksInRange(r.weekStart, r.weekEnd)
+        const entries = entriesOverlapping(ws, r.weekStart, r.weekEnd)
+        const review = r.stats.review
+        const focusAims = (review?.focusAimIds ?? []).map((id) => ({ id, title: ws.quests.find((q) => q.id === id)?.title ?? "(deleted aim)" }))
+        return ok(fmtWeekReview(r, ws, tasks), { ...r, tasks, entries, review, focusAims })
       }),
     { readOnlyHint: true },
   )

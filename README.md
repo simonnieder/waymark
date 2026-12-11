@@ -111,12 +111,12 @@ curl -N localhost:5180/api/events
 
 The MCP endpoint and the UI share one Planner, so changes an agent makes show up in an open browser straight away. Tools include:
 
-- Reading: `get_overview`, `list_tasks`, `get_day`, `get_week`, `get_hours`, `list_entries`, `list_quests`, `get_settings`.
-- Tasks: `quick_add`, `add_task`, `update_task`, `complete_task`, `reopen_task`, `move_task`, `delete_task`, `set_recurrence`.
-- Quests: `add_quest`, `update_quest`, `complete_quest`, `reorder_quests`, `delete_quest`.
-- Time: `start_timer`, `stop_timer`, `log_time`, `update_entry`, `delete_entry`.
-- Review: `review_day`, `review_week`, `set_reflection`.
-- Other: `update_settings`, `undo`.
+- Reading: `get_overview`, `list_tasks`, `get_day`, `list_entries` (entries plus hours, running timer included), `list_quests`, `get_settings`.
+- Tasks: `quick_add`, `add_task`, `update_task`, `complete_task` (`done: false` reopens), `move_task`, `delete_task`, `set_recurrence`.
+- Quests: `add_quest`, `update_quest` (`status` completes or reopens), `reorder_quests`, `delete_quest`.
+- Time: `start_timer`, `set_timer_start`, `stop_timer`, `log_time`, `update_entry`, `delete_entry`.
+- Review: `review_day`, `review_week` (the whole week: tasks, hours, aims and the saved review), `set_week_review`, `set_reflection`.
+- Other: `update_settings`, `undo`, `send_feedback`, `list_feedback`.
 
 Days accept `today`, `tomorrow`, `yesterday`, a weekday name or `YYYY-MM-DD`. Times accept `HH:MM`. Quests can be given by id or title. Every mutating tool builds a `Command` and decodes it exactly as the HTTP API does.
 

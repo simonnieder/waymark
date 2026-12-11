@@ -223,3 +223,47 @@ test("impossible dates are refused by commands, the HTTP query and MCP alike", (
       await client.close()
     }
   }))
+
+test("MCP consolidated tools: complete_task reopens, update_quest completes, review_week and list_entries carry everything", () =>
+  withServer(async (base) => {
+    const client = new Client({ name: "test", version: "0" })
+    await client.connect(new StreamableHTTPClientTransport(new URL(`${base}/mcp`)))
+    const call = async (name: string, args: Record<string, unknown> = {}) => {
+      const r = await client.callTool({ name, arguments: args })
+      assert.ok(!r.isError, `${name}: ${JSON.stringify(r.content)}`)
+      return { text: (r.content as Array<{ text: string }>)[0].text, data: r.structuredContent as Record<string, any> }
+    }
+    try {
+      const names = (await client.listTools()).tools.map((t) => t.name)
+      for (const gone of ["reopen_task", "complete_quest", "get_week", "get_week_review", "get_hours"]) assert.ok(!names.includes(gone), `${gone} should be gone`)
+
+      await call("add_quest", { title: "Study" })
+      const id = (await call("add_task", { title: "Read", day: "today", quest: "Study" })).data.createdId as string
+      assert.match((await call("complete_task", { id })).text, /^Completed - \[x\] Read/)
+      assert.match((await call("complete_task", { id, done: false })).text, /^Reopened - \[ \] Read/)
+
+      assert.match((await call("update_quest", { quest: "Study", status: "completed" })).text, /\(completed\)/)
+      await call("update_quest", { quest: "Study", status: "active" })
+
+      await call("log_time", { taskId: id, start: new Date(Date.now() - 50 * 60_000).toISOString(), end: new Date(Date.now() - 20 * 60_000).toISOString() })
+      await call("start_timer", { taskId: id })
+      await call("set_timer_start", { start: new Date(Date.now() - 10 * 60_000).toISOString() })
+      await call("set_week_review", { text: "Steady", focusAims: ["Study"] })
+
+      const entries = await call("list_entries", {})
+      assert.equal(entries.data.entries.length, 1)
+      assert.ok(entries.data.hours.questMs >= 40 * 60_000 - 5_000, "hours include the running timer")
+      assert.match(entries.text, /Total /)
+
+      const week = await call("review_week", {})
+      assert.equal(week.data.tasks.length, 1)
+      assert.equal(week.data.entries.length, 1)
+      assert.equal(week.data.review.text, "Steady")
+      assert.deepEqual(week.data.focusAims.map((a: { title: string }) => a.title), ["Study"])
+      assert.equal(Math.round(week.data.hours.questMs / 60_000), Math.round(entries.data.hours.questMs / 60_000), "same numbers as list_entries")
+      assert.match(week.text, /\[ \] Read/)
+      assert.match(week.text, /Weekly review: Steady\nNext week, lean into: Study/)
+    } finally {
+      await client.close()
+    }
+  }))
