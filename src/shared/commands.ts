@@ -139,10 +139,11 @@ export const SetReflection = Schema.TaggedStruct("SetReflection", { day: Day, te
 
 export const SetWeekReview = Schema.TaggedStruct("SetWeekReview", {
   weekStart: Day.annotate({ description: "Any day of the week; stored under that week's Monday" }),
-  text: Schema.String,
-  focusAimIds: Schema.Array(Id).annotate({ description: "Up to 3 quest ids to lean into next week" }),
+  text: opt(Schema.String).annotate({ description: "Omitted: keep the saved text" }),
+  focusAimIds: opt(Schema.Array(Id)).annotate({ description: "Up to 3 quest ids to lean into next week. Omitted: keep the saved ones" }),
 }).annotate({
-  description: "Save the weekly review (reflection and next week's focus aims). Replaces the saved one; empty text and no aims clears it.",
+  description:
+    "Save the weekly review (reflection and next week's focus aims). Given fields replace the saved ones, omitted fields keep them, merged on the server in one step. A review left with empty text and no aims is cleared.",
 })
 
 export const UpdateSettings = Schema.TaggedStruct("UpdateSettings", {

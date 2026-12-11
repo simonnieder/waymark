@@ -2,7 +2,7 @@ import type { Command } from "./commands.ts"
 import type { Entry, Quest, Task, Workspace } from "./domain.ts"
 import { startOfWeek, toDay } from "./dates.ts"
 import { timerStart } from "./entries.ts"
-import { liveGoals } from "./review.ts"
+import { liveGoals, mergeWeekReview } from "./review.ts"
 import { placeInList } from "./order.ts"
 
 const OPTIMISTIC = new Set<Command["_tag"]>([
@@ -171,8 +171,9 @@ export function applyOptimistic(ws: Workspace, cmd: Command, key: number): Works
       const week = startOfWeek(cmd.weekStart)
       const prev = week === startOfWeek(toDay()) ? undefined : ws.reviews?.[week]
       const reviews = { ...ws.reviews }
-      if (!cmd.text.trim() && !cmd.focusAimIds.length) delete reviews[week]
-      else reviews[week] = { text: cmd.text, focusAimIds: cmd.focusAimIds, updatedAt: Date.now(), target: prev?.target ?? ws.settings.weeklyTargetHours, goals: prev?.goals ?? liveGoals(ws.quests) }
+      const next = mergeWeekReview(ws.reviews?.[week], cmd)
+      if (!next.text.trim() && !next.focusAimIds.length) delete reviews[week]
+      else reviews[week] = { text: next.text, focusAimIds: next.focusAimIds, updatedAt: Date.now(), target: prev?.target ?? ws.settings.weeklyTargetHours, goals: prev?.goals ?? liveGoals(ws.quests) }
       return { ...ws, reviews }
     }
     case "UpdateSettings": {

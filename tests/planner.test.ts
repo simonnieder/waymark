@@ -383,3 +383,26 @@ test("queries: quest totals, week hours and the Review screen agree, running tim
       assert.deepEqual(entriesOverlapping(w, TODAY, TODAY).map((e) => e.end - e.start), [30 * MIN], "entries are the logged records")
     }),
   ))
+
+test("SetWeekReview: omitted fields keep the saved ones, merged atomically; full replace and clearing still work", () =>
+  withPlanner(
+    Effect.gen(function* () {
+      const a = (yield* exec({ _tag: "AddQuest", title: "A" })).createdId!
+      const b = (yield* exec({ _tag: "AddQuest", title: "B" })).createdId!
+      const saved = () => Effect.map(ws, (w) => w.reviews?.["2026-11-30"])
+      // Two partial saves at once (the UI's text box and an agent's aims) both land.
+      yield* Effect.all([exec({ _tag: "SetWeekReview", weekStart: TODAY, text: "Good" }), exec({ _tag: "SetWeekReview", weekStart: TODAY, focusAimIds: [a] })], {
+        concurrency: 2,
+      })
+      assert.deepEqual([(yield* saved())?.text, (yield* saved())?.focusAimIds], ["Good", [a]])
+
+      yield* exec({ _tag: "SetWeekReview", weekStart: TODAY, text: "" })
+      assert.deepEqual([(yield* saved())?.text, (yield* saved())?.focusAimIds], ["", [a]], "empty text alone keeps the aims")
+
+      yield* exec({ _tag: "SetWeekReview", weekStart: TODAY, text: "Full", focusAimIds: [b] })
+      assert.deepEqual([(yield* saved())?.text, (yield* saved())?.focusAimIds], ["Full", [b]], "full replace")
+
+      yield* exec({ _tag: "SetWeekReview", weekStart: TODAY, text: "", focusAimIds: [] })
+      assert.equal(yield* saved(), undefined, "empty text and no aims clears it")
+    }),
+  ))

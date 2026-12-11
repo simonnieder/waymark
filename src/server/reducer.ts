@@ -5,7 +5,7 @@ import type { Entry, Quest, RecurrenceRule, Task, Workspace } from "../shared/do
 import { QUEST_COLORS } from "../shared/aims.ts"
 import { findOverlap, freeSegments, MIN_TIMER_ENTRY_MS, overlapMessage, planImport, timerStart } from "../shared/entries.ts"
 import { matches, occurrencesBetween, seriesStart } from "../shared/recurrence.ts"
-import { liveGoals, MAX_FOCUS_AIMS } from "../shared/review.ts"
+import { liveGoals, MAX_FOCUS_AIMS, mergeWeekReview } from "../shared/review.ts"
 import {
   type DomainError,
   EntryNotFound,
@@ -544,12 +544,13 @@ function setWeekReview(d: Draft, cmd: Cmd<"SetWeekReview">, ctx: Ctx) {
   return Result.gen(function* () {
     const week = startOfWeek(cmd.weekStart)
     // An id already saved for this week whose aim is gone (older data) is dropped, not an error.
+    const next = mergeWeekReview(d.reviews?.[week], cmd)
     const saved = new Set(d.reviews?.[week]?.focusAimIds ?? [])
     const known = new Set(d.quests.map((q) => q.id))
-    const ids = [...new Set(cmd.focusAimIds)].filter((id) => known.has(id) || !saved.has(id))
+    const ids = [...new Set(next.focusAimIds)].filter((id) => known.has(id) || !saved.has(id))
     if (ids.length > MAX_FOCUS_AIMS) return yield* invalid(`Pick at most ${MAX_FOCUS_AIMS} aims for next week`)
     for (const id of ids) yield* findQuest(d, id)
-    if (cmd.text.trim() === "" && ids.length === 0) {
+    if (next.text.trim() === "" && ids.length === 0) {
       if (d.reviews) delete d.reviews[week]
       return undefined
     }
@@ -557,7 +558,7 @@ function setWeekReview(d: Draft, cmd: Cmd<"SetWeekReview">, ctx: Ctx) {
     // This week's review always carries the live target and goals; a past week keeps the ones it saved first.
     const old = week === startOfWeek(ctx.today) ? undefined : d.reviews[week]
     d.reviews[week] = {
-      text: cmd.text,
+      text: next.text,
       focusAimIds: ids,
       updatedAt: ctx.now,
       target: old?.target ?? d.settings.weeklyTargetHours,

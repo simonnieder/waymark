@@ -771,15 +771,17 @@ export function createMcpServer(context: Context.Context<Services>): McpServer {
         const { ws, today } = yield* env
         const day = yield* optDay(a.day, today)
         const weekStart = startOfWeek(day)
-        const saved = ws.reviews?.[weekStart]
-        // Saved ids go back as they are (the reducer drops any whose aim is gone); only new input is resolved.
-        const focusAimIds: string[] = a.focusAims ? [] : [...(saved?.focusAimIds ?? [])]
-        for (const q of a.focusAims ?? []) {
-          const id = yield* resolveQuest(ws, q)
-          if (id) focusAimIds.push(id)
+        // Only what was given goes out; the server merges it with the saved review in one step.
+        let focusAimIds: string[] | undefined
+        if (a.focusAims) {
+          focusAimIds = []
+          for (const q of a.focusAims) {
+            const id = yield* resolveQuest(ws, q)
+            if (id) focusAimIds.push(id)
+          }
         }
         return yield* commandThen(
-          { _tag: "SetWeekReview", weekStart, text: a.text ?? saved?.text ?? "", focusAimIds },
+          { _tag: "SetWeekReview", weekStart, text: a.text, focusAimIds },
           (w) => (w.reviews?.[weekStart] ? `Saved the weekly review for the week of ${weekStart}` : `Cleared the weekly review for the week of ${weekStart}`),
         )
       }),

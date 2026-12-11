@@ -58,6 +58,14 @@ export interface ReviewAim {
   readonly goalMs: number | null
 }
 
+/** A SetWeekReview patch over the saved review: given fields replace, omitted ones keep what is saved. */
+export function mergeWeekReview(
+  saved: Pick<WeekReview, "text" | "focusAimIds"> | undefined,
+  patch: { readonly text?: string | undefined; readonly focusAimIds?: ReadonlyArray<string> | undefined },
+): { text: string; focusAimIds: string[] } {
+  return { text: patch.text ?? saved?.text ?? "", focusAimIds: [...(patch.focusAimIds ?? saved?.focusAimIds ?? [])] }
+}
+
 /** Weekly goals of active aims, quest id → hours. Only aims with a goal above zero. */
 export function liveGoals(quests: ReadonlyArray<Quest>): Record<string, number> {
   const out: Record<string, number> = {}

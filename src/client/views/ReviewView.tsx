@@ -246,7 +246,7 @@ function Reflect({ stats: s }: { stats: WeekStats }) {
   const save = async () => {
     if (text === savedText) return
     setBusy(true)
-    await send({ _tag: "SetWeekReview", weekStart: s.weekStart, text, focusAimIds: [...(saved?.focusAimIds ?? [])] })
+    await send({ _tag: "SetWeekReview", weekStart: s.weekStart, text })
     setBusy(false)
   }
   const status = busy ? "Saving…" : text !== savedText ? "Not saved" : saved?.text ? "Saved" : ""
@@ -297,7 +297,7 @@ function Details({ ws, quests, stats: s, today }: { ws: Workspace; quests: Quest
     if (!has && cur.length >= MAX_FOCUS_AIMS) return toast(`Pick up to ${MAX_FOCUS_AIMS} aims.`)
     const next = has ? cur.filter((x) => x !== id) : [...cur, id]
     setPicks(next)
-    const r = await send({ _tag: "SetWeekReview", weekStart: s.weekStart, text: saved?.text ?? "", focusAimIds: next })
+    const r = await send({ _tag: "SetWeekReview", weekStart: s.weekStart, focusAimIds: next })
     if (!r.ok) setPicks(saved?.focusAimIds ? [...saved.focusAimIds] : [])
   }
 
