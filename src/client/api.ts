@@ -2,33 +2,21 @@ import type { Command, CommandResult } from "../shared/commands.ts"
 import type { Workspace } from "../shared/domain.ts"
 import { addDays, toDay } from "../shared/dates.ts"
 import { widenRange } from "./lib/range.ts"
-import { applyOptimistic, isOptimistic } from "../shared/optimistic.ts"
 import { createStore, useStore } from "./lib/createStore.ts"
 import { toast } from "./ui.ts"
 import { noteSnapshot, sendFinished, sendStarted } from "./lib/activity.ts"
-import { landedAdds } from "../shared/order.ts"
+import { makeSync } from "./lib/sync.ts"
 
 export { isPendingId } from "../shared/optimistic.ts"
 
 /**
- * Client data layer.
- *
- * `server` is the newest snapshot we have seen (SSE or GET). Commands that we can
- * predict are kept in `pending` and replayed on top of the snapshot so toggles and
- * drags feel instant; each one is dropped once a snapshot at or past the revision
- * the server answered with arrives. The server snapshot is always the truth.
+ * Client data layer: fetch, SSE and commands around the pure sync state in lib/sync.ts.
  */
 
 export type Conn = "connecting" | "open" | "closed"
 export interface Range {
   from: string
   to: string
-}
-
-interface Pending {
-  seq: number
-  cmd: Command
-  rev: number | null
 }
 
 interface DataState {
@@ -39,9 +27,7 @@ interface DataState {
 
 export const data = createStore<DataState>({ view: null, conn: "connecting", loadError: null })
 
-let server: Workspace | null = null
-let pending: Pending[] = []
-let seq = 0
+const sync = makeSync()
 
 const defaultRange = (): Range => ({ from: addDays(toDay(), -7), to: addDays(toDay(), 60) })
 let range: Range = defaultRange()
@@ -51,20 +37,14 @@ const isDefaultRange = () => {
 }
 
 function recompute() {
-  const view = server ? pending.reduce((ws, p) => applyOptimistic(ws, p.cmd, p.seq), server) : null
+  const view = sync.view()
   data.set((s) => ({ ...s, view }))
 }
 
 function accept(ws: Workspace) {
-  if (server && ws.revision < server.revision) return
-  const prev = server
-  server = ws
+  const prev = sync.accept(ws)
+  if (prev === false) return
   noteSnapshot(prev, ws)
-  // An add whose answer hasn't come back yet may already be in this snapshot: stop drawing its
-  // optimistic copy, or the list briefly shows the task twice.
-  const waiting = pending.map((p) => (p.rev === null ? p.cmd : null))
-  for (const i of landedAdds(prev?.tasks ?? null, ws.tasks, waiting)) pending[i].rev = ws.revision
-  pending = pending.filter((p) => p.rev === null || p.rev > ws.revision)
   recompute()
 }
 
@@ -75,11 +55,11 @@ async function fetchWorkspace(): Promise<void> {
     const res = await fetch(`/api/workspace?from=${range.from}&to=${range.to}`)
     if (!res.ok) throw new Error(`HTTP ${res.status}`)
     const ws = (await res.json()) as Workspace
-    if (mine !== fetchSeq && server && ws.revision <= server.revision) return
+    if (mine !== fetchSeq && sync.server && ws.revision <= sync.server.revision) return
     accept(ws)
     data.set((s) => ({ ...s, loadError: null }))
   } catch (e) {
-    if (!server) data.set((s) => ({ ...s, loadError: String(e instanceof Error ? e.message : e) }))
+    if (!sync.server) data.set((s) => ({ ...s, loadError: String(e instanceof Error ? e.message : e) }))
   }
 }
 
@@ -133,7 +113,7 @@ function connect() {
     // The stream carries the default window. If we widened it, re-read our window instead
     // so far-off recurring copies don't blink out.
     if (isDefaultRange()) accept(ws)
-    else if (!server || ws.revision > server.revision || pending.length) scheduleFetch()
+    else if (!sync.server || ws.revision > sync.server.revision || sync.pending.length) scheduleFetch()
   })
   es.addEventListener("error", () => {
     window.clearTimeout(watchdog)
@@ -166,11 +146,8 @@ export function start() {
 // ---- Commands --------------------------------------------------------------
 
 export async function send(cmd: Command): Promise<CommandResult> {
-  const p: Pending | null = isOptimistic(cmd) ? { seq: ++seq, cmd, rev: null } : null
-  if (p) {
-    pending.push(p)
-    recompute()
-  }
+  const p = sync.begin(cmd)
+  if (p) recompute()
   let result: CommandResult
   sendStarted()
   try {
@@ -184,23 +161,17 @@ export async function send(cmd: Command): Promise<CommandResult> {
     result = { ok: false, error: { _tag: "NetworkError", message: "Couldn't reach the server" } }
   }
   sendFinished(cmd, result)
+  sync.settle(p, result)
+  if (p) recompute()
   if (result.ok) {
-    if (p) p.rev = result.revision
+    const server = sync.server
     if (!server || server.revision < result.revision) {
       // SSE normally delivers the new snapshot; fall back to a fetch if it doesn't.
       window.setTimeout(() => {
-        if (!server || server.revision < result.revision!) void fetchWorkspace()
+        if (!sync.server || sync.server.revision < result.revision!) void fetchWorkspace()
       }, data.get().conn === "open" ? 1200 : 0)
     }
-    if (p && server && server.revision >= result.revision) {
-      pending = pending.filter((x) => x !== p)
-      recompute()
-    }
   } else {
-    if (p) {
-      pending = pending.filter((x) => x !== p)
-      recompute()
-    }
     toast(result.error.message || "Something went wrong", { tone: "error" })
   }
   return result
