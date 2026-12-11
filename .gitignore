@@ -7,3 +7,4 @@ dist/
 # iOS / Expo build output
 ios/.expo/
 *.ipa
+.tear-failures/
