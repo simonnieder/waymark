@@ -31,6 +31,6 @@ test("first run seeds a demo workspace, persists atomically, and reloads it", as
   // A corrupt file is a typed StorageError, not a silent reseed.
   await import("node:fs/promises").then((fs) => fs.writeFile(path, '{"version":2}'))
   const err = await Effect.runPromise(Effect.flip(Effect.provide(WorkspaceStore.Service.use((s) => s.load), WorkspaceStore.layerFile(path))))
-  assert.equal(err._tag, "StorageError")
+  assert.equal(err._tag, "WorkspaceStore.StorageError")
   assert.match(await readFile(path, "utf8"), /version/)
 })

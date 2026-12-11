@@ -51,7 +51,7 @@ test("rollover on startup: undone past tasks go to the top of today in order; do
       assert.deepEqual(titlesOn(w, null), ["later"])
       assert.equal(w.revision, 8, "rollover bumps the revision")
       const err = yield* Effect.flip(exec({ _tag: "Undo" }))
-      assert.equal(err._tag, "NothingToUndo", "rollover is not an undo step")
+      assert.equal(err._tag, "Planner.NothingToUndo", "rollover is not an undo step")
     }),
     initial,
   )

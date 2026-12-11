@@ -1,12 +1,12 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js"
-import { Cause, type Context, Data, Effect, Exit } from "effect"
+import { Cause, type Context, Effect, Exit, Schema } from "effect"
 import { z } from "zod"
 import { addDays, dayStart, formatDuration, minuteLabel, startOfWeek, timeOfDay, toDay, weekdayIndex } from "../shared/dates.ts"
 import type { Entry, Quest, Task, Workspace } from "../shared/domain.ts"
 import { quickAddCommand } from "../shared/quickAdd.ts"
 import { describe as describeRule } from "../shared/recurrence.ts"
-import type { DecodeError, PlannerError } from "./errors.ts"
+import { type DecodeError, type PlannerError, wireTag } from "./errors.ts"
 import { Planner } from "./planner.ts"
 import { Feedback } from "./feedback.ts"
 import type { HoursSummary, WeekReview } from "./queries.ts"
@@ -22,7 +22,7 @@ const INSTRUCTIONS = `Waymark is a goal-driven planner. Quests are long-term goa
 Start with get_overview. Days accept "today", "tomorrow", "yesterday", a weekday name (next occurrence, today included) or YYYY-MM-DD. Times accept "HH:MM" (24h) on the given day. Quest inputs accept the quest id or its title. Every change can be reverted with undo.`
 
 /** Bad tool input that we catch before building a Command. */
-class InputError extends Data.TaggedError("InputError")<{ readonly message: string }> {}
+class InputError extends Schema.TaggedError<InputError>()("Mcp.InputError", { message: Schema.String }) {}
 
 type ToolError = PlannerError | DecodeError | InputError | Feedback.StorageError
 
@@ -146,7 +146,7 @@ export function createMcpServer(context: Context.Context<Services>): McpServer {
     }
     const err = Exit.findErrorOption(exit)
     const message =
-      err._tag === "Some" ? `${err.value._tag}: ${err.value.message}` : `Internal error: ${Cause.pretty(exit.cause)}`
+      err._tag === "Some" ? `${wireTag(err.value._tag)}: ${err.value.message}` : `Internal error: ${Cause.pretty(exit.cause)}`
     return { isError: true, content: [{ type: "text", text: message }] }
   }
 

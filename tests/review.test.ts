@@ -162,9 +162,9 @@ test("SetWeekReview: stores under the Monday, keeps the first target, validates 
       assert.equal((yield* Planner.Service.use((p) => p.weekReview(TODAY))).weeklyTargetHours, 20)
 
       const tooMany = yield* Effect.flip(exec({ _tag: "SetWeekReview", weekStart: TODAY, text: "", focusAimIds: ["a", "b", "c", "d"] }))
-      assert.equal(tooMany._tag, "InvalidCommand")
+      assert.equal(tooMany._tag, "Planner.InvalidCommand")
       const missing = yield* Effect.flip(exec({ _tag: "SetWeekReview", weekStart: TODAY, text: "", focusAimIds: ["nope"] }))
-      assert.equal(missing._tag, "QuestNotFound")
+      assert.equal(missing._tag, "Planner.QuestNotFound")
 
       yield* exec({ _tag: "Undo" })
       assert.equal((yield* ws).reviews?.["2026-11-23"].text, "Last week")
@@ -216,7 +216,7 @@ test("UpdateQuest sets and clears a weekly goal, validates it, snapshots into re
       assert.deepEqual(w.reviews?.["2026-11-23"].goals, {})
 
       const bad = yield* Effect.flip(exec({ _tag: "UpdateQuest", id: q, weeklyGoalHours: -1 }))
-      assert.equal(bad._tag, "InvalidCommand")
+      assert.equal(bad._tag, "Planner.InvalidCommand")
 
       const o = yield* Planner.Service.use((p) => p.overview)
       assert.deepEqual(o.aimGoals, [{ questId: q, title: "discrmath", goalHours: 6, weekHours: 0 }])

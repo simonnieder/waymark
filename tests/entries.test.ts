@@ -13,11 +13,11 @@ test("LogTime rejects overlapping time with a clear error; touching edges are fi
     Effect.gen(function* () {
       yield* exec({ _tag: "LogTime", taskId: null, title: "Deep work", start: T0 - 3 * H, end: T0 - 2 * H })
       const err = yield* Effect.flip(exec({ _tag: "LogTime", taskId: null, title: "Clash", start: T0 - 150 * MIN, end: T0 - 90 * MIN }))
-      assert.equal(err._tag, "InvalidTime")
+      assert.equal(err._tag, "Planner.InvalidTime")
       assert.match(err.message, /overlaps “Deep work”/)
       // Inside, and covering, are overlaps too.
-      assert.equal((yield* Effect.flip(exec({ _tag: "LogTime", taskId: null, start: T0 - 170 * MIN, end: T0 - 130 * MIN })))._tag, "InvalidTime")
-      assert.equal((yield* Effect.flip(exec({ _tag: "LogTime", taskId: null, start: T0 - 4 * H, end: T0 - H })))._tag, "InvalidTime")
+      assert.equal((yield* Effect.flip(exec({ _tag: "LogTime", taskId: null, start: T0 - 170 * MIN, end: T0 - 130 * MIN })))._tag, "Planner.InvalidTime")
+      assert.equal((yield* Effect.flip(exec({ _tag: "LogTime", taskId: null, start: T0 - 4 * H, end: T0 - H })))._tag, "Planner.InvalidTime")
       yield* exec({ _tag: "LogTime", taskId: null, title: "Right after", start: T0 - 2 * H, end: T0 - H })
       yield* exec({ _tag: "LogTime", taskId: null, title: "Right before", start: T0 - 4 * H, end: T0 - 3 * H })
       assert.deepEqual(spans(yield* ws), [
@@ -33,8 +33,8 @@ test("UpdateEntry can't move or stretch a block onto another one", () =>
     Effect.gen(function* () {
       const a = (yield* exec({ _tag: "LogTime", taskId: null, title: "A", start: T0 - 3 * H, end: T0 - 2 * H })).createdId!
       yield* exec({ _tag: "LogTime", taskId: null, title: "B", start: T0 - H, end: T0 - 30 * MIN })
-      assert.equal((yield* Effect.flip(exec({ _tag: "UpdateEntry", id: a, end: T0 - 45 * MIN })))._tag, "InvalidTime")
-      assert.equal((yield* Effect.flip(exec({ _tag: "UpdateEntry", id: a, start: T0 - 70 * MIN, end: T0 - 10 * MIN })))._tag, "InvalidTime")
+      assert.equal((yield* Effect.flip(exec({ _tag: "UpdateEntry", id: a, end: T0 - 45 * MIN })))._tag, "Planner.InvalidTime")
+      assert.equal((yield* Effect.flip(exec({ _tag: "UpdateEntry", id: a, start: T0 - 70 * MIN, end: T0 - 10 * MIN })))._tag, "Planner.InvalidTime")
       // Moving within its own old span and up to the neighbour is fine.
       yield* exec({ _tag: "UpdateEntry", id: a, start: T0 - 150 * MIN, end: T0 - H })
       assert.deepEqual(spans(yield* ws), [
@@ -109,7 +109,7 @@ test("ImportEntries: one undo step, creates aims with colours, skips duplicates 
 
       // Idempotent: a second run adds nothing.
       const again = yield* Effect.flip(exec(batch))
-      assert.equal(again._tag, "InvalidCommand")
+      assert.equal(again._tag, "Planner.InvalidCommand")
       assert.equal((yield* ws).entries.length, 3)
 
       // One undo reverts the whole import.

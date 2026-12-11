@@ -109,9 +109,9 @@ test("an end date before the start is rejected, even when the start defaults to 
     Effect.gen(function* () {
       const id = (yield* exec({ _tag: "AddTask", title: "Run", day: day(5) })).createdId!
       const e1 = yield* Effect.flip(exec({ _tag: "SetRecurrence", taskId: id, rule: { freq: "daily", interval: 1, until: day(3) } }))
-      assert.equal(e1._tag, "InvalidCommand")
+      assert.equal(e1._tag, "Planner.InvalidCommand")
       const e2 = yield* Effect.flip(exec({ _tag: "SetRecurrence", taskId: id, rule: { freq: "daily", interval: 1, start: day(5), until: day(4) } }))
-      assert.equal(e2._tag, "InvalidCommand")
+      assert.equal(e2._tag, "Planner.InvalidCommand")
       assert.equal((yield* ws).series.length, 0)
     }),
   ))

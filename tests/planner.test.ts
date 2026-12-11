@@ -40,7 +40,7 @@ test("ordering: bottom by default, beforeId, top setting, MoveTask", () =>
       assert.equal(new Set(orders).size, orders.length)
 
       const err = yield* Effect.flip(exec({ _tag: "MoveTask", id: c, day: addDays(TODAY, 1), beforeId: a }))
-      assert.equal(err._tag, "InvalidCommand", "beforeId must be in the target day's list")
+      assert.equal(err._tag, "Planner.InvalidCommand", "beforeId must be in the target day's list")
     }),
   ))
 
@@ -68,7 +68,7 @@ test("timer: start/stop logs entries with the task's quest; short runs dropped; 
       assert.equal(stopped.createdId, undefined, "under 30s is not logged")
       assert.equal(w.entries.length, 1)
       assert.equal(w.timer, null)
-      assert.equal((yield* Effect.flip(exec({ _tag: "StopTimer" })))._tag, "NoTimerRunning")
+      assert.equal((yield* Effect.flip(exec({ _tag: "StopTimer" })))._tag, "Planner.NoTimerRunning")
 
       yield* TestClock.adjust("2 minutes") // past the one-minute join window: a separate block
       yield* exec({ _tag: "StartTimer", taskId: a })
@@ -126,9 +126,9 @@ test("LogTime / UpdateEntry reject bad ranges", () =>
       const a = yield* addTask("A")
       const ok = yield* exec({ _tag: "LogTime", taskId: a, start: T0 - 60 * MIN, end: T0 - 30 * MIN })
       assert.ok(ok.createdId)
-      assert.equal((yield* Effect.flip(exec({ _tag: "LogTime", start: T0 - MIN, end: T0 - MIN })))._tag, "InvalidTime")
-      assert.equal((yield* Effect.flip(exec({ _tag: "LogTime", start: T0 - MIN, end: T0 + MIN })))._tag, "InvalidTime")
-      assert.equal((yield* Effect.flip(exec({ _tag: "UpdateEntry", id: ok.createdId, end: T0 - 90 * MIN })))._tag, "InvalidTime")
+      assert.equal((yield* Effect.flip(exec({ _tag: "LogTime", start: T0 - MIN, end: T0 - MIN })))._tag, "Planner.InvalidTime")
+      assert.equal((yield* Effect.flip(exec({ _tag: "LogTime", start: T0 - MIN, end: T0 + MIN })))._tag, "Planner.InvalidTime")
+      assert.equal((yield* Effect.flip(exec({ _tag: "UpdateEntry", id: ok.createdId, end: T0 - 90 * MIN })))._tag, "Planner.InvalidTime")
       assert.equal((yield* ws).entries[0].title, "A")
     }),
   ))
@@ -218,7 +218,7 @@ test("deleting a task detaches its entries; deleting a quest moves its work", ()
 test("undo restores the previous snapshot and bumps the revision", () =>
   withPlanner(
     Effect.gen(function* () {
-      assert.equal((yield* Effect.flip(exec({ _tag: "Undo" })))._tag, "NothingToUndo")
+      assert.equal((yield* Effect.flip(exec({ _tag: "Undo" })))._tag, "Planner.NothingToUndo")
       const a = yield* addTask("A")
       yield* exec({ _tag: "UpdateTask", id: a, title: "Renamed" })
       yield* exec({ _tag: "DeleteTask", id: a })
@@ -237,14 +237,14 @@ test("decode and validation errors are typed and leave state unchanged", () =>
   withPlanner(
     Effect.gen(function* () {
       const cases: Array<[unknown, string]> = [
-        [{}, "DecodeError"],
-        [{ _tag: "Nope" }, "DecodeError"],
-        [{ _tag: "AddTask" }, "DecodeError"],
-        [{ _tag: "AddTask", title: "x", day: "tomorrow" }, "DecodeError"],
-        [{ _tag: "AddTask", title: "  " }, "InvalidCommand"],
-        [{ _tag: "AddTask", title: "x", questId: "missing" }, "QuestNotFound"],
-        [{ _tag: "SetTaskDone", id: "missing", done: true }, "TaskNotFound"],
-        [{ _tag: "UpdateSettings", patch: { dayStartHour: 30 } }, "InvalidCommand"],
+        [{}, "Planner.DecodeError"],
+        [{ _tag: "Nope" }, "Planner.DecodeError"],
+        [{ _tag: "AddTask" }, "Planner.DecodeError"],
+        [{ _tag: "AddTask", title: "x", day: "tomorrow" }, "Planner.DecodeError"],
+        [{ _tag: "AddTask", title: "  " }, "Planner.InvalidCommand"],
+        [{ _tag: "AddTask", title: "x", questId: "missing" }, "Planner.QuestNotFound"],
+        [{ _tag: "SetTaskDone", id: "missing", done: true }, "Planner.TaskNotFound"],
+        [{ _tag: "UpdateSettings", patch: { dayStartHour: 30 } }, "Planner.InvalidCommand"],
       ]
       for (const [input, tag] of cases) {
         const err = yield* Effect.flip(exec(input))

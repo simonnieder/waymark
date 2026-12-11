@@ -5,6 +5,7 @@ import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/
 import { Cause, type Context, Effect, Exit, Fiber, Stream } from "effect"
 import type { CommandResult } from "../shared/commands.ts"
 import type { Workspace } from "../shared/domain.ts"
+import { wireTag } from "./errors.ts"
 import { createMcpServer, type Services } from "./mcp.ts"
 import { Planner } from "./planner.ts"
 
@@ -93,7 +94,7 @@ export function makeRequestHandler(context: Context.Context<Services>, options: 
     if (Exit.isSuccess(exit)) return sendJson(res, 200, { ok: true, ...exit.value } satisfies CommandResult)
     const error = Exit.findErrorOption(exit)
     if (error._tag === "None") return fail(res, 500, "Defect", Cause.pretty(exit.cause))
-    return fail(res, error.value._tag === "StorageError" ? 500 : 400, error.value._tag, error.value.message)
+    return fail(res, error.value._tag === "WorkspaceStore.StorageError" ? 500 : 400, wireTag(error.value._tag), error.value.message)
   }
 
   function events(req: IncomingMessage, res: ServerResponse) {

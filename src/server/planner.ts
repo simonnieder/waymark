@@ -163,7 +163,7 @@ export const make = (options: Options = {}) =>
 
     if (options.refresh !== false) {
       const tick = materializeRange().pipe(
-        Effect.catchTag("StorageError", (e) =>
+        Effect.catchTag("WorkspaceStore.StorageError", (e) =>
           Effect.logWarning("planner.refresh_failed").pipe(Effect.annotateLogs({ error: e.message })),
         ),
       )
