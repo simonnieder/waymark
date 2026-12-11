@@ -185,12 +185,14 @@ export function weekStats(src: ReviewSource, anyDay: string, now: number, today:
       ms += b.ms
       if (b.questId) aimMs += b.ms
       byAim[b.questId ?? ""] = (byAim[b.questId ?? ""] ?? 0) + b.ms
-      // Spread the block over the hour slots it touches.
-      const base = dayStart(day)
-      for (let h = Math.floor((b.start - base) / HOUR); h < 24 && base + h * HOUR < b.end; h++) {
-        const s = Math.max(b.start, base + h * HOUR)
-        const en = Math.min(b.end, base + (h + 1) * HOUR)
-        if (en > s) heat[wd][h] += en - s
+      // Spread the block over the wall-clock hours it touches (a DST day has 23 or 25).
+      for (let t = b.start; t < b.end; ) {
+        const at = new Date(t)
+        const h = at.getHours()
+        at.setMinutes(60, 0, 0)
+        const en = Math.min(b.end, at.getTime() > t ? at.getTime() : t + HOUR)
+        heat[wd][h] += en - t
+        t = en
       }
     }
     return { day, ms, aimMs, byAim, blocks }

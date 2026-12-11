@@ -11,7 +11,7 @@ import { emptyWorkspace } from "../src/server/seed.ts"
  * The week's numbers, in weeks with a DST change, with blocks crossing midnight and the week's
  * edges and with the timer running (time can be logged by hand while it runs):
  *
- * - the days add up to the week, and so do the aims plus time without an aim, and
+ * - the days add up to the week, and so do the aims plus time without an aim, and the heat map;
  * - the week counts each logged moment inside it exactly once (never twice, never lost);
  * - the review and the hours summary agree;
  * - no total or goal progress is negative.
@@ -95,6 +95,7 @@ propTest(
       assert.equal(sum(s.days.map((d) => d.ms)), s.totalMs, "days-sum-to-week")
       assert.equal(s.aimMs + s.otherMs, s.totalMs, "aim-plus-other-is-week")
       assert.equal(sum(s.perAim.map((a) => a.ms)), s.totalMs, "per-aim-sums-to-week")
+      assert.equal(sum(s.heat.flat()), s.totalMs, "heat-sums-to-week")
       for (const d of s.days) assert.equal(sum(Object.values(d.byAim)), d.ms, "day-by-aim-sums-to-day")
 
       const live = [...ws.entries, ...(ws.timer ? [{ start: ws.timer.start, end: now }] : [])]
@@ -117,5 +118,7 @@ propTest(
     }),
   )
     // Found by this property: time logged by hand while the timer ran counted twice until it stopped.
-    .example(["Europe/Vienna", "2026-03-23", [[0, 1, "q1"], [1320, 1560, "q1"]], [0, 0], [undefined, undefined]]),
+    .example(["Europe/Vienna", "2026-03-23", [[0, 1, "q1"], [1320, 1560, "q1"]], [0, 0], [undefined, undefined]])
+    // Found by this property: the heat map dropped the 25th hour of the day DST ends.
+    .example(["Europe/Vienna", "2026-10-19", [], [8640, 4320], [undefined, undefined]]),
 )
