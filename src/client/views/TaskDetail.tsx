@@ -8,6 +8,7 @@ import { Icon } from "../components/Icon.tsx"
 import { Markdown } from "../components/Markdown.tsx"
 import { useTagField } from "../components/QuickAdd.tsx"
 import { RepeatEditor } from "../components/RepeatEditor.tsx"
+import { TimerStart } from "../components/TimerStart.tsx"
 import { checkEntryRange, deleteTask, logTime, toggleDone, toggleTimer } from "../lib/actions.ts"
 import { closeDetail, dropDetail, setLeaveGuard, useDetailId } from "../lib/detail.ts"
 import { activeQuests, type QuestMap } from "../lib/derive.ts"
@@ -316,6 +317,11 @@ function Panel({ ws, task: t, quests, entries, now, today }: Props & { task: Tas
               </>
             )}
           </button>
+        )}
+        {running && !t.done && (
+          <span className="td-since">
+            since <TimerStart start={ws.timer!.start} clock24={ws.settings.clock24} />
+          </span>
         )}
         <button className="chip" onClick={() => void toggleDone(t.id)}>
           <Icon name="check" size={13} /> {t.done ? "Reopen" : "Complete"}

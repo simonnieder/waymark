@@ -1,6 +1,6 @@
 import { Result, type Types } from "effect"
 import type { Command } from "../shared/commands.ts"
-import { addDays, startOfWeek, toDay } from "../shared/dates.ts"
+import { addDays, startOfWeek, timeOfDay, toDay } from "../shared/dates.ts"
 import type { Entry, Quest, RecurrenceRule, Task, Workspace } from "../shared/domain.ts"
 import { QUEST_COLORS } from "../shared/aims.ts"
 import { findOverlap, freeSegments, MIN_TIMER_ENTRY_MS, overlapMessage, planImport, timerStart } from "../shared/entries.ts"
@@ -404,6 +404,8 @@ export function applyCommand(d: Draft, cmd: Command, ctx: Ctx): Result.Result<Cr
         d.timer = { taskId: t.id, start: from.start }
         return undefined
       })
+    case "SetTimerStart":
+      return setTimerStart(d, cmd, ctx)
     case "StopTimer":
       return d.timer ? Result.succeed(stopAndLog(d, ctx)) : Result.fail(NoTimerRunning.make())
     case "LogTime":
@@ -504,6 +506,34 @@ export function applyCommand(d: Draft, cmd: Command, ctx: Ctx): Result.Result<Cr
     case "Undo":
       return invalid("Undo is handled by the Planner")
   }
+}
+
+/**
+ * Move the running timer's start. It may reach back over free time only: the span it newly
+ * claims, [start, old start), must not overlap a logged block. Moving it later just gives time
+ * back. Midnight is no boundary; stopping logs the free parts as usual.
+ */
+function setTimerStart(d: Draft, cmd: Cmd<"SetTimerStart">, ctx: Ctx) {
+  return Result.gen(function* () {
+    const timer = d.timer
+    if (!timer) return yield* Result.fail(NoTimerRunning.make())
+    const start = cmd.start
+    if (!Number.isFinite(start)) return yield* Result.fail(new InvalidTime({ message: "start must be a number (epoch ms)" }))
+    if (start > ctx.now) return yield* Result.fail(new InvalidTime({ message: "The timer can't start in the future" }))
+    if (start < timer.start) {
+      const hit = findOverlap(d.entries, start, timer.start)
+      if (hit) {
+        // The earliest start that claims only free time: the end of the last block before the timer.
+        const free = d.entries.reduce((m, e) => (e.start < timer.start && e.end > m ? e.end : m), -Infinity)
+        const where = free < timer.start ? `Free time begins at ${timeOfDay(free)}, the earliest the timer can start.` : "The timer can't start any earlier."
+        return yield* Result.fail(
+          new InvalidTime({ message: `That overlaps “${hit.title}” (${timeOfDay(hit.start)}–${timeOfDay(hit.end)}). ${where}` }),
+        )
+      }
+    }
+    timer.start = start
+    return undefined
+  })
 }
 
 function setWeekReview(d: Draft, cmd: Cmd<"SetWeekReview">, ctx: Ctx) {

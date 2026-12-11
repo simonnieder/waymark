@@ -8,7 +8,8 @@
  * - every list's order is strict and no task is lost or duplicated, even when two commands overlap;
  * - every accepted command raises the revision by exactly one;
  * - Undo restores the workspace from before the command it undoes;
- * - time already logged is never lost by anything but deleting or editing an entry, or Undo.
+ * - time already logged is never lost by anything but deleting or editing an entry, Undo, or
+ *   moving the timer's start later (which gives back time it had taken over).
  *
  * Steps run up to two commands at once (`concurrency: 2`); `--concurrency 1` runs them one by one.
  *
@@ -40,6 +41,7 @@ type Act =
   | { op: "delete"; id: string }
   | { op: "start"; id: string }
   | { op: "stop" }
+  | { op: "setStart"; by: number }
   | { op: "log"; taskId: string | null; endAgo: number; len: number }
   | { op: "editEntry"; id: string; startBy: number; endBy: number }
   | { op: "deleteEntry"; id: string }
@@ -83,6 +85,9 @@ const toCommand = (a: Act, s: Snap, n: number): Command | null => {
       return { _tag: "StartTimer", taskId: a.id }
     case "stop":
       return { _tag: "StopTimer" }
+    case "setStart":
+      // Relative to the running timer's start (or to now, to hit "no timer running").
+      return { _tag: "SetTimerStart", start: (s.timer?.start ?? s.now) + a.by }
     case "log":
       return { _tag: "LogTime", taskId: a.taskId, start: s.now - a.endAgo - a.len, end: s.now - a.endAgo }
     case "editEntry": {
@@ -200,6 +205,7 @@ export default test<Act, State, { planner: typeof planner }>({
       choice<Act>({ op: "add", day: tomorrow }),
       choice<Act>({ op: "add", day: null }),
       choice<Act>({ op: "stop" }),
+      ...[-5 * MIN, -90 * MIN, 2 * MIN, 10 * MIN].map((by) => choice<Act>({ op: "setStart", by })),
       choice<Act>({ op: "undo" }, 2),
       choice<Act>({ op: "quest", status: "completed", goal: 5 }),
       choice<Act>({ op: "quest", status: "active", goal: null }),
@@ -246,7 +252,7 @@ export default test<Act, State, { planner: typeof planner }>({
       if (st.tasks === null) st.tasks = s.tasks.length
     }
     st.width++
-    if (a.op === "undo" || a.op === "editEntry" || a.op === "deleteEntry") st.mayDrop = true
+    if (a.op === "undo" || a.op === "editEntry" || a.op === "deleteEntry" || (a.op === "setStart" && a.by > 0)) st.mayDrop = true
     if (a.op === "log" && s.timer) st.loggedUnderTimer = true
     w.hosts.planner.send(a)
   },

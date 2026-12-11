@@ -86,6 +86,12 @@ export const DeleteQuest = Schema.TaggedStruct("DeleteQuest", {
 export const StartTimer = Schema.TaggedStruct("StartTimer", { taskId: Id }).annotate({
   description: "Start the stopwatch on a task. Stops (and logs) any running timer first.",
 })
+export const SetTimerStart = Schema.TaggedStruct("SetTimerStart", {
+  start: Schema.Number.annotate({ description: "Epoch ms" }),
+}).annotate({
+  description:
+    "Change when the running timer started (\"I started 20 minutes ago\"). Not in the future, and not over logged time: the timer can reach back only to the end of the last block before it.",
+})
 export const StopTimer = Schema.TaggedStruct("StopTimer", {}).annotate({
   description: "Stop the running timer and log the elapsed time as an entry.",
 })
@@ -163,6 +169,7 @@ export const Command = Schema.Union([
   ReorderQuests,
   DeleteQuest,
   StartTimer,
+  SetTimerStart,
   StopTimer,
   LogTime,
   UpdateEntry,

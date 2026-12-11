@@ -577,8 +577,30 @@ export function createMcpServer(context: Context.Context<Services>): McpServer {
 
   // ---- Time ----------------------------------------------------------------
 
-  tool("start_timer", "Start the stopwatch on a task. A timer running on another task is stopped and logged first.", { taskId: z.string() }, (a) =>
-    commandThen({ _tag: "StartTimer", taskId: a.taskId }, (w) => `Timer started: ${taskLine(a.taskId)(w)}`),
+  tool(
+    "start_timer",
+    "Start the stopwatch on a task. A timer running on another task is stopped and logged first. If the work began earlier (\"I started 20 minutes ago\"), follow up with set_timer_start.",
+    { taskId: z.string() },
+    (a) => commandThen({ _tag: "StartTimer", taskId: a.taskId }, (w) => `Timer started: ${taskLine(a.taskId)(w)}`),
+  )
+
+  tool(
+    "set_timer_start",
+    "Change when the running timer started, e.g. the user began 20 minutes before starting it. Not in the future, and not over logged time: the error says where the free time begins.",
+    {
+      start: z.string().describe('HH:MM on day, or ISO timestamp'),
+      day: dayArg.optional().describe("Day for HH:MM; default today"),
+    },
+    (a) =>
+      Effect.gen(function* () {
+        const { now, today } = yield* env
+        const day = yield* optDay(a.day, today)
+        const start = yield* parseInstant(a.start, day, now)
+        return yield* commandThen({ _tag: "SetTimerStart", start }, (w) => {
+          const t = w.tasks.find((x) => x.id === w.timer?.taskId)
+          return w.timer ? `Timer on "${t?.title ?? "?"}" now started ${timeOfDay(w.timer.start)} (${hours(now - w.timer.start)} so far)` : "No timer running"
+        })
+      }),
   )
 
   tool("stop_timer", "Stop the running timer and log the elapsed time (runs under 30 seconds are discarded).", {}, () =>

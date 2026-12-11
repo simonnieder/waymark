@@ -1,9 +1,9 @@
-import { timeOfDay } from "../../shared/dates.ts"
 import { dur } from "../lib/format.ts"
 import { AIM, NO_AIM } from "../words.ts"
 import type { Entry, Task, Workspace } from "../../shared/domain.ts"
 import { DotClock } from "../components/DotClock.tsx"
 import { GhostLine } from "../components/Ghost.tsx"
+import { TimerStart } from "../components/TimerStart.tsx"
 import { Glyph } from "../components/Glyph.tsx"
 import { useNow } from "../hooks/useNow.ts"
 import { toggleDone, toggleTimer } from "../lib/actions.ts"
@@ -56,9 +56,11 @@ export function FocusScreen({ ws, quests, entries, today }: { ws: Workspace; que
                 <DotClock ms={isRun ? now - ws.timer!.start : 0} pitch={window.innerWidth < 600 ? 9 : 14} />
               </div>
               <div className="fsub">
-                {isRun
-                  ? `Started ${timeOfDay(ws.timer!.start, ws.settings.clock24)}, ${dur(taskLoggedMs(entries, t.id))} on this task in all`
-                  : taskLoggedMs(entries, t.id) >= 60000
+                {isRun ? (
+                  <>
+                    Started <TimerStart start={ws.timer!.start} clock24={ws.settings.clock24} />, {dur(taskLoggedMs(entries, t.id))} on this task in all
+                  </>
+                ) : taskLoggedMs(entries, t.id) >= 60000
                     ? `${dur(taskLoggedMs(entries, t.id))} on this task so far`
                     : "No time on this task yet"}
               </div>

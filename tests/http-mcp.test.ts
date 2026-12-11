@@ -158,3 +158,28 @@ test("MCP quick_add shares the planner's aim, date and estimate syntax", () =>
       await client.close()
     }
   }))
+
+test("MCP set_timer_start moves the running timer's start", () =>
+  withServer(async (base) => {
+    const client = new Client({ name: "test", version: "0" })
+    await client.connect(new StreamableHTTPClientTransport(new URL(`${base}/mcp`)))
+    const timer = async () => ((await (await fetch(`${base}/api/workspace`)).json()) as Workspace).timer
+    try {
+      const none = await client.callTool({ name: "set_timer_start", arguments: { start: new Date(Date.now() - 60_000).toISOString() } })
+      assert.match((none.content as Array<{ text: string }>)[0].text, /^NoTimerRunning/)
+
+      const add = await client.callTool({ name: "add_task", arguments: { title: "Write", day: "today" } })
+      const id = (add.structuredContent as CommandOk).createdId!
+      await client.callTool({ name: "start_timer", arguments: { taskId: id } })
+      const start = Date.now() - 20 * 60_000
+      const set = await client.callTool({ name: "set_timer_start", arguments: { start: new Date(start).toISOString() } })
+      assert.ok(!set.isError, JSON.stringify(set.content))
+      assert.equal((await timer())?.start, start)
+
+      const future = await client.callTool({ name: "set_timer_start", arguments: { start: new Date(Date.now() + 3_600_000).toISOString() } })
+      assert.equal(future.isError, true)
+      assert.equal((await timer())?.start, start)
+    } finally {
+      await client.close()
+    }
+  }))

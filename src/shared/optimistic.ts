@@ -14,6 +14,7 @@ const OPTIMISTIC = new Set<Command["_tag"]>([
   "UpdateQuest",
   "ReorderQuests",
   "StartTimer",
+  "SetTimerStart",
   "StopTimer",
   "LogTime",
   "UpdateEntry",
@@ -129,6 +130,8 @@ export function applyOptimistic(ws: Workspace, cmd: Command, key: number): Works
         timer: { taskId: cmd.taskId, start: from.start },
       }
     }
+    case "SetTimerStart":
+      return ws.timer ? { ...ws, timer: { ...ws.timer, start: Math.min(cmd.start, Date.now()) } } : ws
     case "StopTimer": {
       const stopped = ws.timer ? stopEntry(ws) : null
       return { ...ws, entries: stopped ? [...ws.entries, stopped] : ws.entries, timer: null }

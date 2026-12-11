@@ -8,6 +8,7 @@ import { dur } from "../lib/format.ts"
 import { NO_AIM } from "../words.ts"
 import { DotClock, DotIdle } from "./DotClock.tsx"
 import { Glyph } from "./Glyph.tsx"
+import { TimerStart } from "./TimerStart.tsx"
 
 /** Dot pitch for the big clock: 7 rows, about 35px tall. */
 const CLOCK_PITCH = 5
@@ -58,7 +59,10 @@ export function NowLine({ ws, quests, next, today }: { ws: Workspace; quests: Qu
           <span className="nglyph">
             <Glyph quest={q} size={11} />
           </span>
-          {q ? q.title : NO_AIM}
+          <span className="naim">{q ? q.title : NO_AIM}</span>
+          <span className="nsince">
+            since <TimerStart start={timer.start} clock24={ws.settings.clock24} />
+          </span>
         </div>
         <div className="nt" onClick={() => openDetail(t.id)}>
           {t.title}

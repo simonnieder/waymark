@@ -779,3 +779,11 @@ h1 .dim { color: var(--ink-3); }
 
 /* Native dropdown lists follow the theme, so options stay readable. */
 select option { background: var(--raised); color: var(--ink); }
+
+/* The running timer's start: a quiet time you can click to change (TimerStart.tsx). */
+.tstart { font-family: var(--mono); font-size: 0.95em; }
+.tstart-in { font: 400 12px/1 var(--mono); padding: 2px 4px; border-radius: 5px; color: var(--ink); }
+.now .naim { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.now .nsince { flex: none; }
+.now .nsince::before { content: "·"; margin-right: 7px; }
+.td-since { font-size: 12px; color: var(--ink-3); }

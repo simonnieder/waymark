@@ -255,3 +255,72 @@ test("decode and validation errors are typed and leave state unchanged", () =>
       assert.equal(w.tasks.length, 0)
     }),
   ))
+
+test("SetTimerStart: moves the running timer's start over free time only; undoable", () =>
+  withPlanner(
+    Effect.gen(function* () {
+      const a = yield* addTask("A")
+      assert.equal((yield* Effect.flip(exec({ _tag: "SetTimerStart", start: T0 - MIN })))._tag, "Planner.NoTimerRunning")
+
+      // Logged 9:00–9:30; the timer starts at 10:00.
+      yield* exec({ _tag: "LogTime", title: "Earlier", start: T0 - 60 * MIN, end: T0 - 30 * MIN })
+      yield* exec({ _tag: "StartTimer", taskId: a })
+      yield* TestClock.adjust("5 minutes")
+
+      const future = yield* Effect.flip(exec({ _tag: "SetTimerStart", start: T0 + 6 * MIN }))
+      assert.equal(future._tag, "Planner.InvalidTime")
+
+      const over = yield* Effect.flip(exec({ _tag: "SetTimerStart", start: T0 - 45 * MIN }))
+      assert.equal(over._tag, "Planner.InvalidTime")
+      assert.match(over.message, /Earlier/)
+      assert.match(over.message, /Free time begins at 09:30/)
+      assert.equal((yield* ws).timer?.start, T0, "a rejected start changes nothing")
+
+      // Touching the block before is fine.
+      yield* exec({ _tag: "SetTimerStart", start: T0 - 30 * MIN })
+      assert.equal((yield* ws).timer?.start, T0 - 30 * MIN)
+      yield* exec({ _tag: "Undo" })
+      assert.equal((yield* ws).timer?.start, T0, "undo restores the old start")
+
+      yield* exec({ _tag: "SetTimerStart", start: T0 - 20 * MIN })
+      const stopped = yield* exec({ _tag: "StopTimer" })
+      const e = (yield* ws).entries.find((x) => x.id === stopped.createdId)!
+      assert.deepEqual([e.start, e.end, e.taskId], [T0 - 20 * MIN, T0 + 5 * MIN, a])
+    }),
+  ))
+
+test("SetTimerStart: across midnight, later starts, and the short-run discard", () =>
+  withPlanner(
+    Effect.gen(function* () {
+      const a = yield* addTask("A")
+      yield* exec({ _tag: "StartTimer", taskId: a })
+      // Back to 23:00 the day before: midnight is no boundary.
+      const yesterday23 = new Date(2026, 11, 1, 23, 0).getTime()
+      yield* exec({ _tag: "SetTimerStart", start: yesterday23 })
+      yield* TestClock.adjust("1 minute")
+      const r = yield* exec({ _tag: "StopTimer" })
+      const e = (yield* ws).entries.find((x) => x.id === r.createdId)!
+      assert.deepEqual([e.start, e.end], [yesterday23, T0 + MIN])
+
+      // A timer that continued a block (same task, ended under a minute ago) can be moved later:
+      // the part of the block before the new start is given back.
+      yield* TestClock.adjust("30 seconds")
+      yield* exec({ _tag: "StartTimer", taskId: a })
+      let w = yield* ws
+      assert.equal(w.timer?.start, yesterday23, "continues the block")
+      assert.equal(w.entries.length, 0)
+      yield* exec({ _tag: "SetTimerStart", start: T0 })
+      yield* TestClock.adjust("1 minute")
+      yield* exec({ _tag: "StopTimer" })
+      w = yield* ws
+      assert.deepEqual(w.entries.map((x) => [x.start, x.end]), [[T0, T0 + 2 * MIN + 30_000]])
+
+      // Moved to under 30s ago, stopping logs nothing (the discard rule is unchanged).
+      yield* exec({ _tag: "StartTimer", taskId: a })
+      yield* TestClock.adjust("5 minutes")
+      const nowMs = T0 + 7 * MIN + 30_000
+      yield* exec({ _tag: "SetTimerStart", start: nowMs - 10_000 })
+      const short = yield* exec({ _tag: "StopTimer" })
+      assert.equal(short.createdId, undefined)
+    }),
+  ))
