@@ -1,8 +1,9 @@
 import { fileURLToPath } from "node:url"
 import { NodeRuntime } from "@effect/platform-node"
 import { Config, Effect, Layer } from "effect"
+import { FetchHttpClient } from "effect/http"
 import { Feedback } from "./feedback.ts"
-import { harkBridge } from "./hark.ts"
+import { Hark } from "./hark.ts"
 import { serveHttp } from "./http.ts"
 import { Planner } from "./planner.ts"
 import { WorkspaceStore } from "./store.ts"
@@ -15,13 +16,17 @@ const ServerConfig = Config.all({
 })
 const staticDir = fileURLToPath(new URL("../../dist", import.meta.url))
 
-const AppLayer = Layer.mergeAll(Planner.layer().pipe(Layer.provide(WorkspaceStore.layer)), Feedback.layer)
+const PlannerLive = Planner.layer().pipe(Layer.provide(WorkspaceStore.layer))
+const AppLayer = Layer.mergeAll(
+  PlannerLive,
+  Feedback.layer,
+  Hark.layer.pipe(Layer.provide([PlannerLive, FetchHttpClient.layer])),
+)
 
 const program = Effect.gen(function* () {
   const { host, port } = yield* ServerConfig
   const dataPath = yield* WorkspaceStore.dataPath
   yield* serveHttp({ host, port, staticDir })
-  yield* harkBridge
   yield* Effect.logInfo(`Waymark listening on http://${host}:${port} (data: ${dataPath}; MCP at /mcp)`)
   return yield* Effect.never
 }).pipe(Effect.scoped, Effect.provide(AppLayer))
