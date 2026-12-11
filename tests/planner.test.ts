@@ -6,6 +6,7 @@ import { addDays } from "../src/shared/dates.ts"
 import type { Task } from "../src/shared/domain.ts"
 import { Planner } from "../src/server/planner.ts"
 import { emptyWorkspace } from "../src/server/seed.ts"
+import { entriesOverlapping, questList } from "../src/server/queries.ts"
 import { MIN, T0, TODAY, exec, withPlanner, ws } from "./helpers.ts"
 
 const titlesOn = (tasks: ReadonlyArray<Task>, day: string | null) =>
@@ -363,3 +364,22 @@ test("SetWeekReview: a saved id whose aim is gone is dropped; a new unknown id i
     legacy,
   )
 })
+
+test("queries: quest totals, week hours and the Review screen agree, running timer included", () =>
+  withPlanner(
+    Effect.gen(function* () {
+      const quest = (yield* exec({ _tag: "AddQuest", title: "Q" })).createdId!
+      const a = yield* addTask("A", { questId: quest })
+      yield* exec({ _tag: "LogTime", taskId: a, start: T0 - 60 * MIN, end: T0 - 30 * MIN })
+      yield* exec({ _tag: "StartTimer", taskId: a })
+      yield* TestClock.adjust("20 minutes")
+      const w = yield* ws
+      const now = T0 + 20 * MIN
+      const [q] = questList(w, now)
+      assert.deepEqual([q.totalMs, q.weekMs], [50 * MIN, 50 * MIN])
+      const review = yield* Planner.Service.use((p) => p.weekReview(TODAY))
+      assert.equal(review.stats.perAim.find((x) => x.questId === quest)?.ms, 50 * MIN)
+      assert.equal(review.hours.questMs, 50 * MIN)
+      assert.deepEqual(entriesOverlapping(w, TODAY, TODAY).map((e) => e.end - e.start), [30 * MIN], "entries are the logged records")
+    }),
+  ))

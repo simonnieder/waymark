@@ -9,7 +9,7 @@ import { describe as describeRule } from "../shared/recurrence.ts"
 import { type DecodeError, type PlannerError, wireTag } from "./errors.ts"
 import { Planner } from "./planner.ts"
 import { Feedback } from "./feedback.ts"
-import type { HoursSummary, WeekReview } from "./queries.ts"
+import { entriesOverlapping, type HoursSummary, questList, type WeekReview } from "./queries.ts"
 
 /**
  * MCP tools over the Planner. Every mutating tool builds a Command object and
@@ -278,7 +278,7 @@ export function createMcpServer(context: Context.Context<Services>): McpServer {
         const r = yield* planner.weekReview(day)
         const ws = yield* planner.workspace
         const tasks = yield* planner.tasksInRange(r.weekStart, r.weekEnd)
-        const entries = ws.entries.filter((e) => e.end > dayStart(r.weekStart) && e.start < dayStart(addDays(r.weekEnd, 1)))
+        const entries = entriesOverlapping(ws, r.weekStart, r.weekEnd)
         const text = [
           `Week ${r.weekStart} – ${r.weekEnd}`,
           ...r.days.map(
@@ -315,9 +315,7 @@ export function createMcpServer(context: Context.Context<Services>): McpServer {
         const { today, ws } = yield* env
         const from = yield* optDay(a.from, today)
         const to = a.to ? yield* parseDayInput(a.to, today) : from
-        const entries = ws.entries
-          .filter((e) => e.end > dayStart(from) && e.start < dayStart(addDays(to, 1)))
-          .sort((x, y) => x.start - y.start)
+        const entries = entriesOverlapping(ws, from, to)
         const lines = entries.map((e) => `${toDay(new Date(e.start))} ${fmtEntry(e, ws).slice(2)}`)
         return ok(`${entries.length} entr${entries.length === 1 ? "y" : "ies"}\n${lines.join("\n")}`, { entries })
       }),
@@ -330,17 +328,8 @@ export function createMcpServer(context: Context.Context<Services>): McpServer {
     { includeCompleted: z.boolean().optional().describe("Default true") },
     (a) =>
       Effect.gen(function* () {
-        const { planner, today, ws } = yield* env
-        const week = yield* planner.weekReview(today)
-        const quests = [...ws.quests]
-          .filter((q) => a.includeCompleted !== false || q.status === "active")
-          .sort((x, y) => x.order - y.order)
-          .map((q) => {
-            const totalMs = ws.entries.filter((e) => e.questId === q.id).reduce((s, e) => s + e.end - e.start, 0)
-            const weekMs = week.hours.perQuest.find((p) => p.questId === q.id)?.ms ?? 0
-            const openTasks = ws.tasks.filter((t) => t.questId === q.id && !t.done).length
-            return { ...q, weekMs, totalMs, openTasks }
-          })
+        const { now, ws } = yield* env
+        const quests = questList(ws, now, a.includeCompleted !== false)
         const text = quests
           .map((q) => `${fmtQuest(q)} · ${hours(q.weekMs)} this week · ${hours(q.totalMs)} total · ${q.openTasks} open task(s)${q.description ? `\n  ${q.description}` : ""}`)
           .join("\n")

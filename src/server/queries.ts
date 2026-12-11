@@ -18,14 +18,45 @@ export const backlog = (ws: Workspace): Task[] => ws.tasks.filter((t) => t.day =
 export const overdue = (ws: Workspace, today: string): Task[] =>
   ws.tasks.filter((t) => !t.done && t.day !== null && t.day < today).sort(byDayThenOrder)
 
-/** Entries overlapping the days [from, to], clipped to that range. */
+/** Logged entries touching the days [from, to], as stored (not clipped), by start. The running timer is not one. */
+export function entriesOverlapping(ws: Pick<Workspace, "entries">, from: string, to: string): Entry[] {
+  const a = dayStart(from)
+  const b = dayStart(addDays(to, 1))
+  return ws.entries.filter((e) => e.end > a && e.start < b).sort((x, y) => x.start - y.start)
+}
+
+/** Entries overlapping the days [from, to], clipped to that range. `live` adds the running timer (see liveEntries). */
 export function entriesBetween(ws: Workspace, from: string, to: string, now: number, live = false): Entry[] {
   const a = dayStart(from)
   const b = dayStart(addDays(to, 1))
-  return (live ? liveEntries(ws, now) : ws.entries)
-    .filter((e) => e.end > a && e.start < b)
-    .map((e) => ({ ...e, start: Math.max(e.start, a), end: Math.min(e.end, b) }))
-    .sort((x, y) => x.start - y.start)
+  return entriesOverlapping(live ? { entries: liveEntries(ws, now) } : ws, from, to).map((e) => ({
+    ...e,
+    start: Math.max(e.start, a),
+    end: Math.min(e.end, b),
+  }))
+}
+
+/** All-time logged ms per quest id, the running timer included (the same blocks the Review screen counts). */
+export function questTotals(ws: Workspace, now: number): ReadonlyMap<string, number> {
+  const out = new Map<string, number>()
+  for (const e of liveEntries(ws, now)) if (e.questId) out.set(e.questId, (out.get(e.questId) ?? 0) + e.end - e.start)
+  return out
+}
+
+/** Quests in display order with this week's and all-time hours, both counting the running timer. */
+export function questList(ws: Workspace, now: number, includeCompleted = true) {
+  const today = toDay(new Date(now))
+  const week = hoursSummary(ws, startOfWeek(today), addDays(startOfWeek(today), 6), now)
+  const totals = questTotals(ws, now)
+  return [...ws.quests]
+    .filter((q) => includeCompleted || q.status === "active")
+    .sort((x, y) => x.order - y.order)
+    .map((q) => ({
+      ...q,
+      weekMs: week.perQuest.find((p) => p.questId === q.id)?.ms ?? 0,
+      totalMs: totals.get(q.id) ?? 0,
+      openTasks: ws.tasks.filter((t) => t.questId === q.id && !t.done).length,
+    }))
 }
 
 export interface QuestHours {
