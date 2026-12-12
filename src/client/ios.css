@@ -67,8 +67,7 @@ html.ios-pwa.kb .qsug { top: auto; bottom: calc(100% + 4px); }
   h1 { font-size: 26px; }
   .summary { margin-top: 4px; font-size: 14px; }
   /* Only one aim today: the filter has nothing to choose between. */
-  .afilter.few { display: none; }
-  .afilter { margin-top: 14px; }
+  .queue-head .afilter.few { display: none; }
   /* Now card: same card as desktop (the big button is a 46pt target); the timer key is desktop-only. */
   .now { margin-top: 16px; }
   .now.idle { flex-wrap: nowrap; gap: 10px; padding: 6px 6px 6px 14px; border-radius: 10px; }
@@ -80,8 +79,6 @@ html.ios-pwa.kb .qsug { top: auto; bottom: calc(100% + 4px); }
   .nowcard { margin-top: 14px; padding-left: 16px; }
   .nowcard .nkey { display: none; }
   .lbl { margin-top: 20px; margin-bottom: 6px; }
-  /* Rows: swipe for delete, the detail sheet for moving; play stays. */
-  .row .mv { display: none; }
   .refl { margin-top: 16px; }
   .refl-open { all: unset; display: block; box-sizing: border-box; width: 100%; padding: 10px 11px; font-size: 13.5px; color: var(--ink-3); cursor: pointer; }
   .refl.collapsed .refl-input { display: none; }

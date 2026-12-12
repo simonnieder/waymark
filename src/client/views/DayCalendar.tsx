@@ -5,7 +5,7 @@ import type { Entry, Workspace } from "../../shared/domain.ts"
 import { isPendingId, send } from "../api.ts"
 import { updateEntry } from "../lib/actions.ts"
 import { entriesOnDay, type QuestMap } from "../lib/derive.ts"
-import { gapAround } from "../../shared/entries.ts"
+import { freeSegments, gapAround } from "../../shared/entries.ts"
 import { PhoneTools } from "../components/PhoneTools.tsx"
 import { CAL_FIT, CAL_ZOOMS, fitCalendar, noteFittedHour, patchView, useView, zoomCalendar } from "../state.ts"
 import { startHold } from "../lib/hold.ts"
@@ -182,9 +182,10 @@ export function DayCalendar({ ws, quests, entries, now, today }: Props) {
   const height = (toM - fromM) * PX
   const y = (m: number) => (m - fromM) * PX
   const total = items.reduce((ms, it) => ms + (it.e - it.s) * 60000, 0)
-  // Today with nothing running: the stretch since the last block ended, shaded with faint dots.
-  const lastEnd = items.length ? Math.max(...items.map((i) => i.e)) : null
-  const idleMin = isToday && !ws.timer && lastEnd !== null ? nowMin - lastEnd : 0
+  // Include draft positions, so moving a block also previews the gaps on both sides.
+  const busy = shown.map((it) => ({ id: it.id, start: it.s, end: it.e }))
+  const lastEnd = Math.max(...busy.map((b) => b.end))
+  const idle = busy.length ? freeSegments(busy, Math.min(...busy.map((b) => b.start)), isToday && !ws.timer ? nowMin : lastEnd) : []
 
   // Scroll near now on today, else to the first block (or the morning).
   useLayoutEffect(() => {
@@ -575,11 +576,16 @@ export function DayCalendar({ ws, quests, entries, now, today }: Props) {
                 </div>
               )
             })}
-            {idleMin >= 5 && lastEnd !== null && (
-              <div className="cal-idle" style={{ top: y(lastEnd) + 2, height: idleMin * PX - 4 }} aria-hidden="true">
-                {idleMin * PX >= 22 && <span>idle {dur(Math.floor(idleMin) * 60000)}</span>}
-              </div>
-            )}
+            {idle.map(([start, end]) => {
+              const pixels = (end - start) * PX
+              const current = start === lastEnd
+              if (current ? end - start < 5 : pixels < 18) return null
+              return (
+                <div key={start} className={current ? "cal-idle current" : "cal-idle"} style={{ top: y(start) + 2, height: pixels - 4 }}>
+                  {pixels >= 18 && <span>idle {dur((end - start) * 60000)}</span>}
+                </div>
+              )
+            })}
             {isToday && nowMin >= fromM && nowMin <= toM && <div className="cal-now" style={{ top: y(nowMin) }} />}
           </div>
         </div>

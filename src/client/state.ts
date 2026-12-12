@@ -19,6 +19,7 @@ export type CalPop =
 
 export interface ViewState {
   day: string
+  groupByAim: boolean
   selId: string | null
   overlay: Overlay
   keys: boolean
@@ -67,6 +68,22 @@ function saveZoom(calZoom: number) {
   } catch {}
 }
 
+const GROUP_KEY = "waymark-group-by-aim"
+function savedGrouping(): boolean {
+  try {
+    return localStorage.getItem(GROUP_KEY) === "true"
+  } catch {
+    return false
+  }
+}
+
+export function setGroupByAim(groupByAim: boolean) {
+  patchView({ groupByAim })
+  try {
+    localStorage.setItem(GROUP_KEY, String(groupByAim))
+  } catch {}
+}
+
 const FILTER_KEY = "waymark-aim-filter"
 function savedFilter(): string | null {
   try {
@@ -79,6 +96,7 @@ function savedFilter(): string | null {
 
 export const view = createStore<ViewState>({
   day: toDay(),
+  groupByAim: savedGrouping(),
   selId: null,
   overlay: null,
   keys: false,

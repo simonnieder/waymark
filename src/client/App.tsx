@@ -241,6 +241,7 @@ function useKeyboard() {
       const typing = !!el && (el.matches?.("input, textarea, select") || el.isContentEditable)
       const k = ev.key
 
+      if (el?.closest(".queue-head button") && [" ", "Enter"].includes(k)) return
       if (k === "Escape") {
         if (s.cal) patchView({ cal: null })
         else if (s.move) patchView({ move: null })
@@ -278,7 +279,8 @@ function useKeyboard() {
 
       const sel = s.selId ? ws.tasks.find((t) => t.id === s.selId) : undefined
       const lower = k.length === 1 ? k.toLowerCase() : k
-      const order = upNext(ws, s.day, today, s.aimFilter).map((t) => t.id)
+      const queue = upNext(ws, s.day, today, s.aimFilter, s.groupByAim)
+      const order = queue.map((t) => t.id)
       const step = (dir: number) => {
         if (!order.length) return
         const i = s.selId ? order.indexOf(s.selId) : -1
@@ -291,11 +293,12 @@ function useKeyboard() {
       if ((k === "ArrowDown" || k === "ArrowUp" || lower === "j" || lower === "k") && ev.shiftKey) {
         // Shift+J/K: move the selected task down or up the list.
         ev.preventDefault()
-        const i = sel ? order.indexOf(sel.id) : -1
+        const siblings = s.groupByAim ? queue.filter((t) => t.questId === sel?.questId).map((t) => t.id) : order
+        const i = sel ? siblings.indexOf(sel.id) : -1
         if (!sel || i < 0) return
         const down = k === "ArrowDown" || lower === "j"
-        if (down ? i >= order.length - 1 : i <= 0) return
-        const beforeId = down ? (order[i + 2] ?? null) : order[i - 1]
+        if (down ? i >= siblings.length - 1 : i <= 0) return
+        const beforeId = down ? (siblings[i + 2] ?? null) : siblings[i - 1]
         void moveTask(sel.id, sel.day, beforeId ? { beforeId } : { toEnd: true })
         return
       }
@@ -385,12 +388,12 @@ function useKeyboard() {
         case "7":
         case "8":
         case "9": {
-          const chip = filterChips(ws, s.day, s.aimFilter)[Number(k)]
+          const chip = filterChips(ws, s.day, today, s.aimFilter)[Number(k)]
           if (chip) setAimFilter(s.aimFilter === chip.key && chip.key !== null ? null : chip.key)
           break
         }
         case "m":
-          if (sel && !sel.done) openMoveMenu(sel.id, document.querySelector(`.row[data-id="${CSS.escape(sel.id)}"] .mv`))
+          if (sel && !sel.done) openMoveMenu(sel.id, document.querySelector(`.row[data-id="${CSS.escape(sel.id)}"]`))
           break
         case "n":
           ev.preventDefault()

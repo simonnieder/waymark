@@ -12,6 +12,17 @@ export const activeQuests = (ws: Workspace) => ws.quests.filter((q) => q.status 
 
 export const tasksOn = (ws: Workspace, day: string | null) => ws.tasks.filter((t) => t.day === day).sort(byOrder)
 
+/** Keep the first task first and preserve queue order within each aim. */
+export function groupTasksByAim<T extends Pick<Task, "questId">>(tasks: readonly T[]): T[] {
+  const groups = new Map<string | null, T[]>()
+  for (const task of tasks) {
+    const group = groups.get(task.questId)
+    if (group) group.push(task)
+    else groups.set(task.questId, [task])
+  }
+  return [...groups.values()].flat()
+}
+
 /** Entries plus the running timer as a synthetic, still-growing entry. */
 export function allEntries(ws: Workspace, now: number): Entry[] {
   if (!ws.timer) return ws.entries as Entry[]

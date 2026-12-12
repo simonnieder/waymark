@@ -8,7 +8,7 @@ import { SWIPE_W, swipeIntent, swipeOffset, swipeSettles } from "../lib/swipe.ts
 import { AIM, cap, NO_AIM } from "../words.ts"
 import { Glyph } from "./Glyph.tsx"
 import { useTagField } from "./QuickAdd.tsx"
-import { drag, openMoveMenu, patchView, useView, view } from "../state.ts"
+import { drag, patchView, useView, view } from "../state.ts"
 import { useDrop } from "./drop.ts"
 import { beginTouchDrag, endTouchDrag, moveTouchDrag, ROW_HOLD_MS, useTouchDragging } from "./touchDrag.ts"
 import { eatHeldClick, startHold } from "../lib/hold.ts"
@@ -29,11 +29,6 @@ export const I = {
   stop: (
     <svg viewBox="0 0 12 12">
       <rect x="2.5" y="2.5" width="7" height="7" rx="1.2" />
-    </svg>
-  ),
-  move: (
-    <svg viewBox="0 0 12 12">
-      <path d="M2 6h7.5M6.8 3.2 9.6 6 6.8 8.8" />
     </svg>
   ),
   trash: (
@@ -172,19 +167,6 @@ export function TaskRow({ task: t, quest, running, loggedMs = 0, showAim = true,
           }}
         >
           {I.trash}
-        </button>
-      )}
-      {!t.done && !pending && (
-        <button
-          className="ibtn line mv"
-          aria-label="Move to another day"
-          tabIndex={-1}
-          onClick={(e) => {
-            e.stopPropagation()
-            openMoveMenu(t.id, e.currentTarget)
-          }}
-        >
-          {I.move}
         </button>
       )}
       {showPlay && !t.done && !pending && (

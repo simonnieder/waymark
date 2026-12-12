@@ -1,4 +1,4 @@
-import { type CSSProperties, useEffect, useMemo, useState } from "react"
+import { Fragment, type CSSProperties, useEffect, useMemo, useState } from "react"
 import { label, relativeDay, timeOfDay } from "../../shared/dates.ts"
 import type { Entry, Task, Workspace } from "../../shared/domain.ts"
 import { AgentLine } from "../components/AgentLine.tsx"
@@ -15,8 +15,8 @@ import { activity } from "../lib/activity.ts"
 import { useStore } from "../lib/createStore.ts"
 import { dayDistance, dur } from "../lib/format.ts"
 import { dayLog, daySummary, type LogGroup } from "../lib/daylog.ts"
-import { activeQuests, dayBounds, msBetween, type QuestMap, taskLoggedMs, tasksOn } from "../lib/derive.ts"
-import { patchView, setAimFilter, useView } from "../state.ts"
+import { activeQuests, dayBounds, groupTasksByAim, msBetween, type QuestMap, taskLoggedMs, tasksOn } from "../lib/derive.ts"
+import { patchView, setAimFilter, setGroupByAim, useView } from "../state.ts"
 import { AIM, cap, NO_AIM } from "../words.ts"
 import { moveTask } from "../lib/actions.ts"
 import { openDetail } from "../lib/detail.ts"
@@ -31,8 +31,9 @@ interface Props {
 }
 
 /** Open tasks for a day in list order (narrowed by the aim filter); on today the running task sits in the Now line instead. */
-export function upNext(ws: Workspace, day: string, today: string, filter: string | null = null): Task[] {
-  return tasksOn(ws, day).filter((t) => !t.done && !(day === today && ws.timer?.taskId === t.id) && matchesFilter(t.questId, filter))
+export function upNext(ws: Workspace, day: string, today: string, filter: string | null = null, grouped = false): Task[] {
+  const open = tasksOn(ws, day).filter((t) => !t.done && !(day === today && ws.timer?.taskId === t.id) && matchesFilter(t.questId, filter))
+  return grouped ? groupTasksByAim(open) : open
 }
 
 export const matchesFilter = (questId: string | null, filter: string | null) => filter === null || (questId ?? "") === filter
@@ -44,9 +45,9 @@ export interface FilterChip {
   color?: string
 }
 
-/** The aim filter row: All, then aims with open tasks that day (in order), then no aim. Keys 0–9 pick them. */
-export function filterChips(ws: Workspace, day: string, filter: string | null): FilterChip[] {
-  const open = tasksOn(ws, day).filter((t) => !t.done)
+/** The aim filter row: All, then aims in the queue (in order), then no aim. Keys 0–9 pick them. */
+export function filterChips(ws: Workspace, day: string, today: string, filter: string | null): FilterChip[] {
+  const open = upNext(ws, day, today)
   const count = (k: string) => open.filter((t) => (t.questId ?? "") === k).length
   const chips: FilterChip[] = [{ key: null, label: "All", count: open.length }]
   for (const q of activeQuests(ws)) {
@@ -79,8 +80,9 @@ export function DayColumn({ ws, quests, entries, now, today }: Props) {
   const d = shown
   const past = d < today
   const isToday = d === today
-  const open = upNext(ws, d, today, filter)
-  const chips = filterChips(ws, d, filter)
+  const grouped = useView((s) => s.groupByAim)
+  const open = upNext(ws, d, today, filter, grouped)
+  const chips = filterChips(ws, d, today, filter)
   // Rows rise in only on the column's first render, never when one is added or swaps its id.
   const born = useMemo(() => performance.now(), [d])
   const animate = performance.now() - born < 900
@@ -148,42 +150,53 @@ export function DayColumn({ ws, quests, entries, now, today }: Props) {
         {summary}
       </p>
       {isToday && <NowLine ws={ws} quests={quests} next={open[0]} today={today} />}
-      {(chips[0].count > 0 || filter !== null) && (
-        <div className={`afilter rise${chips.length <= 2 && filter === null ? " few" : ""}`} style={{ "--i": 1.5 } as CSSProperties} role="radiogroup" aria-label={`Filter by ${AIM.one}`}>
-          {chips.map((c, i) => (
-            <button
-              key={c.key ?? "all"}
-              role="radio"
-              aria-checked={filter === c.key}
-              className={`fchip${filter === c.key ? " on" : ""}${c.count ? "" : " zero"}`}
-              onClick={() => setAimFilter(filter === c.key ? null : c.key)}
-              data-tip={i < 10 ? `${c.key === null ? "Show all" : c.key === "" ? `Tasks without an ${AIM.one}` : c.label}  ${i}` : undefined}
-            >
-              {c.key !== null && <Glyph quest={c.key === "" ? null : quests.get(c.key)} size={11} />}
-              <span className="fl">{c.key === null ? "All" : c.label}</span>
-              <span className="mono fc">{c.count}</span>
-            </button>
-          ))}
-        </div>
-      )}
-
       {!past && (
         <>
-          <div className="lbl">
-            {isToday ? "Up next" : "Planned"}
-            {open.length > 0 && <span className="r">{open.length}</span>}
+          <div className="queue-head">
+            <div className="lbl">
+              {isToday ? "Up next" : "Planned"}
+              {open.length > 0 && <span className="r">{open.length}</span>}
+            </div>
+            {(chips[0].count > 0 || filter !== null) && (
+              <div className={`afilter rise${chips.length <= 2 && filter === null ? " few" : ""}`} style={{ "--i": 1.5 } as CSSProperties} role="radiogroup" aria-label={`Filter by ${AIM.one}`}>
+                {chips.map((c, i) => (
+                  <button
+                    key={c.key ?? "all"}
+                    role="radio"
+                    aria-checked={filter === c.key}
+                    className={`fchip${filter === c.key ? " on" : ""}${c.count ? "" : " zero"}`}
+                    onClick={() => setAimFilter(filter === c.key ? null : c.key)}
+                    data-tip={i < 10 ? `${c.key === null ? "Show all" : c.key === "" ? `Tasks without an ${AIM.one}` : c.label}  ${i}` : undefined}
+                  >
+                    {c.key !== null && <Glyph quest={c.key === "" ? null : quests.get(c.key)} size={11} />}
+                    <span className="fl">{c.key === null ? "All" : c.label}</span>
+                    <span className="mono fc">{c.count}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+            {(chips[0].count > 0 || grouped) && (
+              <button className={`fchip group-aim${grouped ? " on" : ""}`} aria-pressed={grouped} onClick={() => setGroupByAim(!grouped)}>
+                Group by {AIM.one}
+              </button>
+            )}
           </div>
           <div className={`list${listDrop.over ? " over" : ""}`} {...listDrop.props}>
             {open.map((t, i) => (
-              <TaskRow
-                key={t.id}
-                task={t}
-                quest={quests.get(t.questId ?? "")}
-                loggedMs={taskLoggedMs(entries, t.id)}
-                running={ws.timer?.taskId === t.id}
-                flash={t.id === flashId || !!recent?.has(t.id)}
-                i={animate && i < 12 ? 2 + i * 0.5 : undefined}
-              />
+              <Fragment key={t.id}>
+                {grouped && (i === 0 || open[i - 1].questId !== t.questId) && (
+                  <div className="queue-aim"><AimTag quest={quests.get(t.questId ?? "")} /></div>
+                )}
+                <TaskRow
+                  showAim={!grouped}
+                  task={t}
+                  quest={quests.get(t.questId ?? "")}
+                  loggedMs={taskLoggedMs(entries, t.id)}
+                  running={ws.timer?.taskId === t.id}
+                  flash={t.id === flashId || !!recent?.has(t.id)}
+                  i={animate && i < 12 ? 2 + i * 0.5 : undefined}
+                />
+              </Fragment>
             ))}
           </div>
           <QuickAdd day={d} shortcut placeholder={`Add to ${addWord} · #${AIM.one} @day`} />
